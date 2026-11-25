@@ -340,6 +340,7 @@
       <div id="recBox"></div>
       <div class="barra-edit">
         <button class="btn perigo peq hidden" id="bExcluir">Excluir</button>
+        <button class="btn sec peq hidden" id="bCancelarEnvio" style="border-color:var(--erro);color:var(--erro)">Cancelar envio</button>
         <button class="btn sec" id="bSalvar">Salvar rascunho</button>
         <button class="btn ok" id="bEnviar">Enviar à Coordenação</button>
       </div>
@@ -960,9 +961,11 @@ async function carregarMinhas(){
   avisarRecebimentos(data);
   $('tabMinhas').innerHTML = data.length ? `<tr><th>Turma</th><th>Componente</th><th>Bim.</th><th>Situação</th><th>Atualizada</th><th></th></tr>` +
     data.map(f=>`<tr><td>${esc(f.turma)||'—'}</td><td>${esc(f.componente)||'—'}</td><td>${f.bimestre}º</td><td>${situacaoHTML(f)}</td><td>${dataHoraBR(f.updated_at)}</td>
-      <td><button class="btn sec peq" data-abrir="${f.id}">${f.status==='vistada' && papel!=='desenvolvedor' ? 'Ver' : 'Abrir'}</button></td></tr>`).join('')
+      <td style="white-space:nowrap"><button class="btn sec peq" data-abrir="${f.id}">${f.status==='vistada' && papel!=='desenvolvedor' ? 'Ver' : 'Abrir'}</button>
+        ${f.status==='enviada' ? ` <button class="btn sec peq" data-cancelar="${f.id}" style="border-color:var(--erro);color:var(--erro)">Cancelar envio</button>` : ''}</td></tr>`).join('')
     : `<tr><td>Nenhuma ficha ainda. Toque em “+ Nova ficha”.</td></tr>`;
   $('tabMinhas').querySelectorAll('[data-abrir]').forEach(b=>b.onclick=()=>abrirEditor(data.find(f=>f.id===b.dataset.abrir)));
+  $('tabMinhas').querySelectorAll('[data-cancelar]').forEach(b=>b.onclick=()=>cancelarEnvio(data.find(f=>f.id===b.dataset.cancelar)));
 }
 
 async function carregarRelatorio(){
@@ -1130,6 +1133,7 @@ function abrirEditor(f){
   $('bEnviar').classList.toggle('hidden', bloqueada);
   $('bEnviar').textContent = fichaAtual.status==='rascunho' ? 'Enviar à Coordenação' : 'Salvar alterações';
   $('bExcluir').classList.toggle('hidden', !f || !(papel==='desenvolvedor' || fichaAtual.status==='rascunho'));
+  $('bCancelarEnvio').classList.toggle('hidden', !f || fichaAtual.status!=='enviada');
   if(bloqueada) aviso('Esta ficha já recebeu o visto da Coordenação e não pode mais ser alterada.','info'); else aviso('');
   window.scrollTo(0,0);
 }
@@ -1151,6 +1155,17 @@ async function salvar(enviar){
 }
 $('bSalvar').onclick = ()=> salvar(false);
 $('bEnviar').onclick = ()=> salvar(true);
+// Professor cancela o envio: a ficha volta a rascunho e sai da área da Coordenação
+async function cancelarEnvio(f){
+  if(!f?.id) return;
+  if(simulandoProf()) return aviso('Modo visualização: nada é alterado.','info');
+  if(!confirm(`Cancelar o envio da ficha ${f.turma} – ${f.componente}?\n\nEla volta a ser rascunho e sai da área da Coordenação${f.recebida_em?' (a confirmação de recebimento também é desfeita)':''}. Depois você pode corrigir e enviar de novo, ou excluir.`)) return;
+  const { error } = await sb.rpc('mapeamento_cancelar_envio',{p_id:f.id});
+  if(error) return aviso('Não foi possível cancelar o envio: '+error.message,'erro');
+  aviso('Envio cancelado. A ficha voltou a ser rascunho e não aparece mais para a Coordenação.','ok');
+  mostrarListas();
+}
+$('bCancelarEnvio').onclick = ()=> cancelarEnvio(fichaAtual);
 $('bExcluir').onclick = async ()=>{
   if(simulandoProf()) return aviso('Modo visualização: nada é excluído.','info');
   if(!fichaAtual?.id || !confirm('Excluir esta ficha definitivamente?')) return;
