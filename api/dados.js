@@ -1,0 +1,51 @@
+// Função da Vercel: entrega horário, turmas e alunos em recuperação
+// somente para usuários autenticados no Supabase da Ficha de Mapeamento.
+const { ESTRUTURA, REC, hashes } = require('./_dados.js');
+const { apelidos, disciplinas = {} } = require('./_ajustes.js');
+const FREQ = require('./_freq.js')(REC);
+for (const d of ESTRUTURA.docentes) if (apelidos[d.n]) d.a = [...new Set([...d.a, ...apelidos[d.n]])];
+// O horário da manhã não traz a disciplina: as disciplinas dessas aulas foram deduzidas e ficam
+// marcadas como incertas (i), exceto quando o nome já indica a disciplina ou foram confirmadas.
+for (const h of ESTRUTURA.horario) {
+  const conf = disciplinas[`${h.p}|${h.t}`];
+  if (conf) { h.c = conf.slice(); continue; }
+  const manha = (ESTRUTURA.turmas[h.t] || {}).turno === 'Manhã';
+  if (manha && !/ (FIS|BIO|MAT|ED\.F|OM|PRG)$/.test(h.p)) h.i = 1;
+}
+
+const SUPABASE_URL = 'https://oxohpnappygkmwjyowvq.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_EjJenZkxMWv_I6vXWTz6aQ_iz9XEU4N';
+const EMAIL_OK = /@(prof\.)?educacao\.sp\.gov\.br$/i;
+
+async function usuarioDoToken(token) {
+  if (!token) return null;
+  const r = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
+    headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${token}` },
+  });
+  if (!r.ok) return null;
+  return r.json();
+}
+
+module.exports = async (req, res) => {
+  res.setHeader('Cache-Control', 'private, no-store');
+  try {
+    if ((req.query || {}).tipo === 'verificar') return res.status(200).json(hashes);
+    const token = (req.headers.authorization || '').replace(/^Bearer\s+/i, '');
+    const user = await usuarioDoToken(token);
+    if (!user || !user.email) return res.status(401).json({ erro: 'Faça login novamente.' });
+    if (!EMAIL_OK.test(user.email)) {
+      return res.status(403).json({ erro: 'Acesso permitido apenas com e-mail institucional.' });
+    }
+
+    const { tipo, turma, componente } = req.query || {};
+    if (tipo === 'recuperacao') {
+      if (!turma || !componente) return res.status(400).json({ erro: 'Informe turma e componente.' });
+      const lista = ((REC[turma] || {})[componente] || []).map(a => ({ ...a, freq: (FREQ[turma] || {})[a.nome] || null }));
+      const temNotas = !!(ESTRUTURA.turmas[turma] && ESTRUTURA.turmas[turma].componentes.includes(componente));
+      return res.status(200).json({ turma, componente, temNotas, alunos: lista });
+    }
+    return res.status(200).json(ESTRUTURA);
+  } catch (e) {
+    return res.status(500).json({ erro: 'Falha ao carregar os dados: ' + e.message });
+  }
+};

@@ -1,0 +1,962 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#2b87c6">
+<link rel="icon" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Ficha Wanda">
+<title>Ficha de Mapeamento e Recomposição — E. E. Wanda Mascagni de Sá</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+  :root{
+    --azul:#2b87c6; --azul-esc:#2a73ab; --azul-tit:#1f3a5a; --linha:#c9d8e6; --cinza:#f2f5f8;
+    --txt:#1d2b3a; --ok:#1f8a4c; --alerta:#c27c0e; --erro:#b3261e;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Calibri,Carlito,"Segoe UI",Arial,sans-serif;color:var(--txt);background:#e9eef3}
+  button{font:inherit;cursor:pointer}
+  .hidden{display:none!important}
+
+  /* ---------- App shell ---------- */
+  .topbar{position:sticky;top:0;z-index:20;background:var(--azul);color:#fff;display:flex;align-items:center;gap:12px;padding:10px 16px;flex-wrap:wrap}
+  .topbar h1{font-size:16px;margin:0;flex:1;min-width:200px}
+  .topbar .quem{font-size:13px;opacity:.95}
+  .chip{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:700;background:#fff;color:var(--azul-esc)}
+  .btn{border:0;border-radius:8px;padding:9px 14px;background:var(--azul);color:#fff;font-weight:700}
+  .btn.sec{background:#fff;color:var(--azul-esc);border:1px solid var(--azul)}
+  .btn.ok{background:var(--ok)}
+  .btn.perigo{background:var(--erro)}
+  .btn.peq{padding:6px 10px;font-size:13px}
+  .btn:disabled{opacity:.5;cursor:default}
+  .topbar .btn.sec{border-color:#fff}
+  main{max-width:1100px;margin:0 auto;padding:16px}
+  .card{background:#fff;border-radius:12px;padding:18px;box-shadow:0 1px 3px rgba(0,0,0,.08);margin-bottom:16px}
+  .card h2{margin:0 0 12px;font-size:18px;color:var(--azul-esc)}
+  .linha-acoes{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  input,select,textarea{font:inherit;color:inherit}
+  .campo{display:flex;flex-direction:column;gap:4px;margin-bottom:10px}
+  .campo input{padding:10px;border:1px solid var(--linha);border-radius:8px}
+  .msg{padding:10px 12px;border-radius:8px;margin:10px 0;font-size:14px}
+  .msg.erro{background:#fdecea;color:var(--erro)} .msg.ok{background:#e7f5ec;color:var(--ok)} .msg.info{background:#e8f2fb;color:var(--azul-esc)}
+  #telaLogin{max-width:420px;margin:40px auto}
+  #telaLogin .logos{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+  #telaLogin .logos img{height:70px}
+  .link{background:none;border:0;color:var(--azul-esc);text-decoration:underline;padding:0;font-size:14px}
+
+  table.lista{width:100%;border-collapse:collapse;font-size:14px}
+  table.lista th{background:var(--azul-esc);color:#fff;text-align:left;padding:8px;font-weight:700}
+  table.lista td{padding:8px;border-bottom:1px solid var(--linha);vertical-align:middle}
+  table.lista tr:hover td{background:#f7fbff}
+  .st{font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;white-space:nowrap}
+  .st.rascunho{background:#eceff1;color:#555}.st.enviada{background:#fff4e0;color:var(--alerta)}.st.vistada{background:#e7f5ec;color:var(--ok)}
+  .resumo{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:14px}
+  .resumo div{background:var(--cinza);border-radius:10px;padding:10px 12px}
+  .resumo b{display:block;font-size:24px;color:var(--azul-esc)}
+  .resumo span{font-size:12px;color:#555}
+  .filtros{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+  .filtros input,.filtros select{padding:8px;border:1px solid var(--linha);border-radius:8px}
+  .filtros input{flex:1;min-width:180px}
+  .scroll-x{overflow-x:auto}
+  .lista-nomes{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;max-height:320px;overflow:auto;padding:2px}
+  .lista-nomes label{display:flex;gap:6px;align-items:flex-start;border:1px solid var(--linha);border-radius:8px;padding:7px 8px;font-size:13.5px;cursor:pointer;background:#fff}
+  .lista-nomes label.on{background:#e8f2fb;border-color:var(--azul)}
+  .lista-nomes small{display:block;color:#667;font-size:11px}
+
+  /* ---------- Folha A4 (idêntica ao modelo) ---------- */
+  .folha-wrap{overflow-x:auto;padding-bottom:8px}
+  .page{width:794px;min-height:1123px;height:auto;background:#fff;margin:0 auto;padding:34px 36px 28px;display:flex;flex-direction:column;
+        font-family:Calibri,Carlito,"Segoe UI",Arial,sans-serif;color:#1d2b3a;box-shadow:0 2px 10px rgba(0,0,0,.12);position:relative}
+  .pg-head{display:grid;grid-template-columns:150px 1fr 150px;align-items:center}
+  .pg-head img{max-height:118px;max-width:140px;justify-self:center}
+  .pg-head .centro{text-align:center;line-height:1.35}
+  .pg-head .l1{font-weight:700;font-size:15.5px;letter-spacing:.2px}
+  .pg-head .l2{font-size:15px;letter-spacing:.2px}
+  .pg-head .l3{font-weight:700;font-size:15.5px}
+  .pg-head .l3 i{font-style:italic}
+  .pg-head .l4{font-size:15px}
+  .pg-barra{background:var(--azul);color:#fff;text-align:center;font-weight:700;font-size:16px;padding:8px 6px;margin:14px 0 18px}
+  .pg-ident{display:grid;grid-template-columns:1.25fr 1fr;column-gap:28px;row-gap:9px;font-size:13px;margin:0 6px 16px}
+  .pg-ident .rot{font-weight:700;color:#2a3d52;margin-right:4px;white-space:nowrap}
+  .pg-ident .f{display:flex;align-items:baseline;min-height:20px}
+  .pg-ident .v{flex:1;border-bottom:1px solid transparent;padding:0 2px}
+  .pg-sec{color:var(--azul);font-weight:700;font-size:16px;margin:0 0 5px 2px}
+  .pg-leg{font-size:11.2px;margin:0 0 6px 2px;color:#2a3d52}
+  .pg-leg b{font-weight:700}
+  table.pg-tab{width:100%;border-collapse:collapse;table-layout:fixed;font-size:11.5px}
+  table.pg-tab th{background:var(--azul-esc);color:#fff;font-weight:700;text-align:left;padding:5px 6px;font-size:12px;border-right:1px solid #fff}
+  table.pg-tab th:last-child{border-right:0}
+  table.pg-tab td{border:1px solid #dde6ef;height:27px;padding:2px 5px;vertical-align:middle;overflow:hidden;word-break:break-word;line-height:1.15}
+  table.pg-tab td.num{color:#9aa6b2;font-size:11px;text-align:left}
+  table.pg-tab td.c{text-align:center}
+  .pg-acoes{display:grid;grid-template-columns:1fr 1fr;column-gap:20px;row-gap:9px;font-size:12.2px;margin:6px 10px 16px}
+  .pg-acoes label{display:flex;align-items:center;gap:4px}
+  .pg-acoes .cx{font-weight:700;white-space:nowrap}
+  .pg-acoes .outra{flex:1;border-bottom:1px solid #333;min-height:16px;padding:0 3px;margin-left:3px}
+  table.pg-plano{width:100%;border-collapse:collapse;table-layout:fixed;font-size:11.5px}
+  table.pg-plano th{background:var(--azul-esc);color:#fff;font-weight:700;text-align:left;padding:5px 6px;font-size:12px;border-right:1px solid #fff}
+  table.pg-plano td{border:1px solid #dde6ef;height:78px;vertical-align:top;padding:5px 6px;line-height:1.2;overflow:hidden;word-break:break-word}
+  table.pg-plano td.pub{text-align:center;vertical-align:middle;font-weight:700;color:#2a3d52;font-size:12.5px;line-height:1.5}
+  .prazo{font-size:11.5px;margin-bottom:3px;white-space:nowrap}
+  .prazo u{display:inline-block;min-width:22px;text-align:center;text-decoration:none;border-bottom:1px solid #333}
+  .pg-ass{margin-top:auto;display:grid;grid-template-columns:1fr 1fr;gap:50px;padding:0 70px 6px;font-size:12.5px;text-align:center}
+  .pg-ass .ln{border-top:1px solid #333;padding-top:4px;font-weight:700;color:#2a3d52}
+  .pg-ass .dig{font-size:10px;color:#556;min-height:28px;display:flex;align-items:flex-end;justify-content:center;line-height:1.2}
+
+  /* modo edição */
+  .page.edit input,.page.edit select,.page.edit textarea{border:1px solid #cfe0ee;background:#fafdff;border-radius:3px;width:100%;font-size:11.5px;padding:2px 3px}
+  .page.edit textarea{resize:none;height:100%;min-height:68px}
+  .page.edit .pg-ident input{font-size:13px;padding:2px 4px}
+  .page.edit .pg-acoes input[type=checkbox]{width:auto;margin:0 2px 0 0}
+  .page.edit .prazo input{width:34px;display:inline-block;text-align:center}
+  .page.edit table.pg-tab td{height:30px;padding:2px 3px}
+  .page.edit table.pg-plano td textarea{min-height:72px}
+  .page.edit .pg-acoes .outra{border:0}
+
+  .barra-edit{position:sticky;bottom:0;background:#fff;border-top:1px solid var(--linha);padding:10px 16px;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;z-index:10;margin-top:12px;border-radius:12px 12px 0 0}
+
+  /* Modal de visualização */
+  .modal{position:fixed;inset:0;background:rgba(15,25,35,.6);z-index:50;display:flex;flex-direction:column}
+  .modal .mtop{background:#fff;padding:10px 14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .modal .mtop b{flex:1}
+  .modal .mcorpo{flex:1;overflow:auto;padding:20px}
+  .escala{transform-origin:top left}
+
+  #renderArea{position:fixed;left:-20000px;top:0;width:794px}
+  .carregando{position:fixed;inset:0;background:rgba(255,255,255,.7);display:flex;align-items:center;justify-content:center;z-index:60;font-weight:700;color:var(--azul-esc);font-size:18px}
+
+  @media (max-width:840px){
+    .page.edit{width:100%;height:auto;min-height:0;padding:16px}
+    .page.edit .pg-head{grid-template-columns:60px 1fr 60px}
+    .page.edit .pg-head img{max-height:56px;max-width:56px}
+    .page.edit .pg-head .centro div{font-size:11px}
+    .page.edit .pg-ident,.page.edit .pg-acoes{grid-template-columns:1fr}
+    .page.edit .pg-ident .f:nth-child(2){order:3}
+    .page.edit .pg-ident .f:nth-child(4){order:4}
+    .page.edit table.pg-tab thead{display:none}
+    .page.edit table.pg-tab,.page.edit table.pg-tab tbody,.page.edit table.pg-tab tr,.page.edit table.pg-tab td{display:block;width:100%;height:auto}
+    .page.edit table.pg-tab tr{border:1px solid var(--linha);border-radius:8px;margin-bottom:10px;padding:6px}
+    .page.edit table.pg-tab td{border:0;padding:3px 0;text-align:left}
+    .page.edit table.pg-tab td[data-r]::before{content:attr(data-r);display:block;font-size:11px;font-weight:700;color:var(--azul-esc)}
+    .page.edit table.pg-tab td.num::before{content:"Estudante "}
+    .page.edit table.pg-plano thead{display:none}
+    .page.edit table.pg-plano,.page.edit table.pg-plano tbody,.page.edit table.pg-plano tr,.page.edit table.pg-plano td{display:block;width:100%;height:auto}
+    .page.edit table.pg-plano tr{border:1px solid var(--linha);border-radius:8px;margin-bottom:10px}
+    .page.edit table.pg-plano td{border:0}
+    .page.edit .pg-ass{padding:0;gap:16px}
+  }
+
+  @media print{
+    body{background:#fff}
+    body > *:not(#printArea){display:none!important}
+    #printArea{display:block!important}
+    #printArea .page{box-shadow:none;margin:0;page-break-after:always}
+    @page{size:A4;margin:0}
+  }
+  #printArea{display:none}
+  .page.cont .pg-barra{margin-top:0}
+  .rec-box{max-width:794px;margin:18px auto 14px;background:#fff;border:1px solid var(--linha);border-left:6px solid var(--alerta);border-radius:12px;padding:16px 20px;font-size:15.5px;line-height:1.45}
+  .rec-box h3{margin:0 0 8px;font-size:19px;color:var(--azul-tit)}
+  .rec-box table{border-collapse:collapse;width:100%;table-layout:fixed;font-size:15.5px;margin-top:10px}
+  .rec-box th,.rec-box td{border-bottom:1px solid #e3eaf1;padding:8px 8px;text-align:center;overflow-wrap:anywhere}
+  .rec-box th{font-size:14.5px;background:#f2f6fa;color:var(--azul-tit)}
+  .rec-box th:first-child,.rec-box td:first-child{text-align:left;width:auto}
+  .rec-box th:not(:first-child){width:62px}
+  .rec-box th:nth-last-child(-n+3){width:74px}
+  .rec-box tr:nth-child(even) td{background:#fafcfe}
+  .rec-box .parc{color:var(--alerta);font-size:13px}
+  .rec-box .acoes{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  .rec-box .media{color:var(--erro);font-weight:700;font-size:16.5px}
+  .rec-box td.freq{font-weight:700;color:var(--ok);line-height:1.1}
+  .rec-box td.freq.baixa{color:var(--erro)}
+  .rec-box td.freq small{display:block;font-size:11.5px;font-weight:400;color:#667}
+  .freq-resumo{margin:8px 0 4px;padding:8px 12px;border-radius:8px;font-size:14.5px}
+  .freq-resumo.ruim{background:#fdecea;color:#8a1d16}
+  .freq-resumo.boa{background:#e7f5ec;color:var(--ok)}
+  .freq-nota{display:block;font-size:12.5px;color:#556;margin-top:2px}
+  .rec-box details summary{cursor:pointer;color:var(--azul-esc);font-weight:700;margin-top:8px;font-size:16px}
+  @media (max-width:600px){ .rec-box{padding:12px 12px;font-size:14px} .rec-box table{font-size:13.5px} .rec-box th:not(:first-child){width:40px} .rec-box th:nth-last-child(-n+3){width:52px} .rec-box th,.rec-box td{padding:6px 4px} }
+  .page.edit{height:auto;min-height:0}
+  .page.edit .pg-ass{margin-top:22px}
+  .pg-ass .nome{font-size:13px;font-weight:700;color:#1d2b3a;min-height:18px;margin-bottom:2px}
+  .page.edit .pg-ass input{text-align:center;font-size:13px;font-weight:700}
+  .pg-ass .auto{font-size:11px;color:#667;font-style:italic}
+  .page.edit input[readonly]{background:#eef3f7;color:#334;border-color:#dde6ef}
+  .disc-turmas{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px;margin-bottom:10px}
+  .disc-t{border:1px solid var(--linha);border-radius:8px;padding:8px 10px;font-size:13.5px;background:#fff}
+  .disc-t.inc{border-color:var(--alerta);background:#fffaf0}
+  .disc-t label{display:inline-flex;align-items:center;gap:4px;margin:4px 10px 0 0;cursor:pointer}
+  .aviso-inc{color:var(--alerta);font-size:12px;font-weight:700}
+  #bInstalar{position:fixed;right:14px;bottom:14px;z-index:40;box-shadow:0 3px 10px rgba(0,0,0,.25);border-radius:999px;padding:11px 16px}
+  #dicaIOS{font-size:13px;background:#e8f2fb;color:var(--azul-esc);border-radius:8px;padding:8px 10px;margin-top:10px}
+</style>
+</head>
+<body>
+
+<!-- ======= LOGIN ======= -->
+<section id="telaLogin" class="card hidden">
+  <div class="logos"><img data-logo="brasao" alt="Governo do Estado de São Paulo"><img data-logo="wanda" alt="E. E. Wanda Mascagni de Sá"></div>
+  <h2 style="text-align:center">Ficha de Mapeamento e Recomposição</h2>
+  <p style="text-align:center;margin-top:-6px;font-size:14px;color:#555">E. E. Wanda Mascagni de Sá — acesso com e-mail institucional</p>
+  <div id="loginMsg"></div>
+  <div class="campo"><label for="lEmail">E-mail institucional</label><input id="lEmail" type="email" placeholder="nome@prof.educacao.sp.gov.br" autocomplete="username"></div>
+  <div class="campo"><label for="lSenha">Senha</label><input id="lSenha" type="password" autocomplete="current-password"></div>
+  <div class="linha-acoes">
+    <button class="btn" id="bEntrar">Entrar</button>
+    <button class="btn sec" id="bCriar">Criar conta</button>
+  </div>
+  <p><button class="link" id="bEsqueci">Esqueci minha senha</button></p>
+  <div id="dicaIOS" class="hidden">Para instalar no iPhone: toque em <b>Compartilhar</b> e depois em <b>Adicionar à Tela de Início</b>.</div>
+</section>
+
+<!-- ======= APP ======= -->
+<div id="app" class="hidden">
+  <header class="topbar">
+    <h1>Ficha de Mapeamento e Recomposição</h1>
+    <span class="quem"><span id="quemEmail"></span> <span class="chip" id="quemPapel"></span></span>
+    <button class="btn sec peq" id="bSair">Sair</button>
+  </header>
+  <main>
+    <div id="appMsg"></div>
+
+    <!-- Relatório: só Coordenação e Desenvolvedor -->
+    <section class="card hidden" id="painelRelatorio">
+      <h2>Relatório das fichas</h2>
+      <div class="resumo" id="resumo"></div>
+      <div class="filtros">
+        <input id="fBusca" placeholder="Buscar professor, turma ou componente">
+        <select id="fStatus"><option value="">Todas as situações</option><option value="enviada">Aguardando visto</option><option value="vistada">Com visto</option><option value="rascunho">Rascunho</option></select>
+        <select id="fBim"><option value="">Todos os bimestres</option><option>1</option><option>2</option><option>3</option><option>4</option></select>
+      </div>
+      <div class="linha-acoes" style="margin-bottom:10px">
+        <button class="btn peq" id="bPdfTodas">Baixar PDF das fichas filtradas</button>
+        <button class="btn sec peq" id="bAtualizar">Atualizar</button>
+      </div>
+      <div class="scroll-x"><table class="lista" id="tabRelatorio"></table></div>
+    </section>
+
+    <!-- Cadastro do professor (primeiro acesso) -->
+    <section class="card hidden" id="painelCadastro">
+      <h2>Meu cadastro</h2>
+      <p style="margin-top:-4px;font-size:14px;color:#555">Feito uma vez só. Depois, seu nome, suas turmas e seus componentes aparecem automaticamente em cada ficha.</p>
+      <div class="campo"><label for="cDocente"><b>Nome completo</b> <span style="font-weight:400;font-size:13px;color:#555">(lista docente com aulas atribuídas)</span></label>
+        <select id="cDocente"></select>
+        <input id="cNome" class="hidden" placeholder="Digite seu nome completo" style="margin-top:6px"></div>
+      <p style="margin:6px 0 4px"><b>Como seu nome aparece no horário?</b> <span style="font-size:13px;color:#555">(pode marcar mais de um, ex.: “RICARDO MAT” e “RICARDO ED.F”)</span></p>
+      <input id="cBusca" placeholder="Procurar nome…" style="width:100%;padding:9px;border:1px solid var(--linha);border-radius:8px;margin-bottom:8px">
+      <div id="cLista" class="lista-nomes"></div>
+      <div id="cResumo" style="font-size:13px;color:var(--azul-esc);margin:8px 0"></div>
+      <div id="cDisc"></div>
+      <div class="linha-acoes"><button class="btn ok" id="bSalvarCad">Salvar cadastro</button><button class="btn sec hidden" id="bCancelarCad">Cancelar</button></div>
+    </section>
+
+    <!-- Minhas fichas: professores (e desenvolvedor) -->
+    <section class="card hidden" id="painelMinhas">
+      <h2>Minhas fichas</h2>
+      <div id="meuCad" style="font-size:13.5px;margin:-4px 0 12px;color:#334"></div>
+      <div class="linha-acoes" style="margin-bottom:10px"><button class="btn" id="bNova">+ Nova ficha</button></div>
+      <div class="scroll-x"><table class="lista" id="tabMinhas"></table></div>
+    </section>
+
+    <!-- Editor -->
+    <section id="painelEditor" class="hidden">
+      <div class="linha-acoes" style="margin-bottom:10px"><button class="btn sec peq" id="bVoltar">← Voltar</button><span id="edStatus"></span></div>
+      <div class="folha-wrap"><div id="folhaEdit"></div></div>
+      <div id="recBox"></div>
+      <div class="barra-edit">
+        <button class="btn perigo peq hidden" id="bExcluir">Excluir</button>
+        <button class="btn sec" id="bSalvar">Salvar rascunho</button>
+        <button class="btn ok" id="bEnviar">Enviar à Coordenação</button>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- Modal de visualização / PDF (Coordenação e Desenvolvedor) -->
+<div class="modal hidden" id="modal">
+  <div class="mtop">
+    <b id="mTitulo">Ficha</b>
+    <button class="btn ok peq" id="mVisto">Dar visto</button>
+    <button class="btn peq" id="mPdf">Baixar PDF</button>
+    <button class="btn sec peq" id="mImprimir">Imprimir</button>
+    <button class="btn sec peq" id="mFechar">Fechar</button>
+  </div>
+  <div class="mcorpo"><div id="mEscala" class="escala"></div></div>
+</div>
+
+<div id="renderArea"></div>
+<div id="printArea"></div>
+<div class="carregando hidden" id="carregando">Gerando PDF…</div>
+<button class="btn ok hidden" id="bInstalar">Instalar app</button>
+
+<script>
+/* ===================== CONFIGURAÇÃO ===================== */
+const SUPABASE_URL = 'https://oxohpnappygkmwjyowvq.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_EjJenZkxMWv_I6vXWTz6aQ_iz9XEU4N';
+const LOGO_BRASAO = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAoHBwgHBgoICAgLCgoLDhgQDg0NDh0VFhEYIx8lJCIfIiEmKzcvJik0KSEiMEExNDk7Pj4+JS5ESUM8SDc9Pjv/2wBDAQoLCw4NDhwQEBw7KCIoOzs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozv/wAARCABsAJYDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwD2aiiigAooooAKKKKACiiqmpXsFlaM015FaF8rHJJjAbHHHegCy5KoxVdxAyBnGaraZfpqenxXaLs3jlM52kcEVk2viG7h3xalYOWWIyJNb/OkqjuPQ+1QaPr+nBGtrCGczyStJJFLGY/LJPOc9KvkZPMjqKKq2l5BcboUu4p5o/8AWCNhx+FWqgoKKKKACiiigAooooAKKKKACiiigAooooAKKKKAMvxBrMOiaTcXbkF44yyp3P8A9avNLC0l8TSWv9s6zdb5mL4kUbAf7vsK39aMt9rN6pJZUBjKEdsVDo+mLqelzQwmMXsThow5xuTHIroUFFXM4WqN3N7TY7Ox07+wk1KN4Y4yfPL5K89KtajJp8qRul5E0cv7icq4JZSOpx3HWuLkspor2O0u4PIkMg9sitjTLOO31TULdUVkFs+3coODim4aXubOkkjjYLJ/DPjS7t7K5kaF7ZlWaNySykcHI75r0TwLrsmq6P5V3cia5t22FzwzjA5I9e34Vz9oI77w3eTzxIlxbFTHIONw7iotLhWygjurZiHMpkJHc+lNwujGovZanptFRwSedbxykY3qGx9akrlNNwooooAKKKKACiiigAooooAKKKKACobtnWzmaM4cRsVPvipqRs7TgAnHANAM8+s9UQwhp38yVwdzd2rO0i3N/atfWV8qzQtuQF9pdeeQfUVhrZWeo6dNNLDIk01y7sgfKxOCRwPT2qDw+EPh+2ZWYY3LknuGOf1roUmzPCq1zvvt8t9ZQw6oEa7jukEUi43FSeafbHyvFGpIzhcwOACenFc3p4Y3tvySTKuMnvmrHiRVfxJdk5BD4GDiq8ju5dbFATzi2Nu037rIyoGM1r6ZLb/Ym+bEit93tis+3sxNExLbQvPNVNE0+1nurnUYr1jMsjwT2+MBeAVYfrQ5HPi0nA9Q8O3Ut1pYMpyUcoD7DpWpWF4RuEuNJYIjDy5ChY/xHj/9Vbtc0tzKn8KCiiikWFFFFABRRRQAUUUUAFFFFABUN3dQ2NpLdXD7Iol3M3oKmrnfGlpdXWlxm2Mh2SfvI0/iBHf6HFNK7BHlkmp2reKLn7PZXUOl6g29Q6Y2Sc7voDim6MiadDNZK6S2qTs1u567TzitO6s5IWIkRkPowIqo8IhjAjUKv90LWyVjSMFF6GyYVt5rciVRllI3HA9etXNTQ6prj3cJjCSkAKDnnFZgvFvLdY3hwUAHPeprGV9LuX2ooLcqVHSrNtTR1OzXS4WSXashUblHbNcmjz6ZDeSWria4lbzBATgemc/Sr9/eXepO0k8hZtxz8uM1BHCST1yBU2M5R5lZnb/DfV7WfQ4tL8mS3vLZMyq4wHPcqe9dnXm/h7TZ11e0cJKgDgiQKcEdTz716RWM1ZmTSjogoooqRBRRRQAUUUUAFFJ0pFdXXcjBh6g5oAdRTQ6szKGBZeoB5FKSB1OKAFopNy/3h+dG4eooAparo9nrNobe7Q4PIdDhlPsa5i68ApH5ksepMF6jzUHH4iu1pCQBzVKTQXPNX8O6vbylFs5HxxuQZBoj0TVpeTazNg4xtxXpVAIPQg1ftGae0ZwOmeGDLdpFqEjWzPny4iPmkA5OK6u08OaVZtvjtVZv70nzVpNs3KW27v4c9fwpSQOScVLk2S5NgAAAAMAdAKWkJAGSRgU0SxmPzA6lP72ePzqCR9FIGUjIIx9aNwxnIx65oAWimJLHKMxurj/ZOaBNE0hjEiFxyVDDI/CgB9FFFAGH4vSR/D8ojMgG9d/lk5K556dq5zT41SWb+xhcwkxlX8vJRuOuD39676mpHHHnYiruOTgYya0jPlVrGcoXd7nEWdpbj7FJpl3O1/I22cFyc+u4VM1jeNenQpbuSRDMLiNpGztUHO3PcV2EdvDE7PHCiM5yzKoBb61He3tpp1u11ezxwRLwZJDgCn7TyF7PzOLNs66ndJNISiTfJuJGPXFQLav5dzteVsyfIVY7ga7ODUtH1K3e4hurS4ijG52DKwT3PpT7TUtLvX8uzvLWduu2KRWPHfAq/a6bE+z8zjE0++sNXka0vpnuIYw8ysxIZT6ioY7OVFtrbVLuU6c0zSO+5h8xHAJrtrnV9HsbwRXN9aQXL4Xa8iq59B61k+JvEKaZd22nPpiX0d0BlTIBnnHAI5oVRvoDgl1IPC9q8UGqraag0+nMSLcyFi0Zx6nqOR+Vctb6W9rpETabq1zJq8d0q/I7EMp9q9KnvtO0xI47m5t7RWGEV3VAfoKd9o0+G1a+EtukBG5pwQFI9SahT8i+U8+1NbdpdWbxBfXEV2Nv2IbyMEDqg9zitDxdFfN4I07zrmUzrPGXdDjeMHGf0rpoNU0HWLpY4bmzu54xuVcqzL7jNStqukT21xIb21lhteZzvVhFj+96UOWq0BR8zkbmCKfQ7nZftaqZYy77iV+h9Kl8O6RDqOk6jZ3CymISfI4Y7dwHVf0rqG1bRjb2xN5amG9O2A7gVl9h2NWLG5srm1EthLDJBkgNERt9+lN1NNhKCvuchc2CWfheytbeSZ7i8ZY2kTPIBJ6fpVZ4lHh6506XzlFrdK/OcoD149O9dbF4i0Se9Wyi1K2e4LbVjVwTn0FaeBzwOaXPbdByX2ZxEGkxrezXOhvcRBoAJdmQrnGeAarxWVpLdabJo5kbUYJV+1ZLZA7k5rvwMdKQRoHLhFDHqQOTR7Qfsx1FFFZGgUUUUAFcf8UrQ3ngi4Ta7BJY3YIMnG4Z/nXYUhAIwRkU07O4mro8ug0v+1DFfaXYm0jisWiux5e0T/L6dzmp/BNxZxalYoIgskikKwtznp/exxXpVIERfuqB9BWjqaWsZ+z1vc8p8UaNGPFGpSC1LzXTKwE8RdX+UAbWxx/Sma3pepeI9Q81rCbOm2aphRgxt1yvqRjtXrdFNVdNgdO/U8klvBca/b+INcsZL/Tri0+zqnlswilAwxx05/rWlo+iXWlfC7W4n3zR3KSy28DKcohHC4/CvSFVVGFAA9hS1LnfoUoHllr4Ou7PSbfX5vsq3FvbiSPyYWWQZHRvU44qjY6BdaLdLaNYGGLxDZS20hVsrvYEozehycV7DSFQcZAOORmj2j6i5Ox45oVpeahbaDok+m3EFzos8rT74yFYHoRWx4R1EWPh2fw+1ldQ3M80yb0jOFL8A+3avTKTAHajn8g5PM8ktdNuUsLPw/HoN1Bq1pdB/t3lggqG5bf6Yr1sdOuaWiplK5UY2CiiipKCiiigD//Z';
+const LOGO_WANDA  = 'data:image/jpeg;base64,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';
+/* ======================================================== */
+
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const nl = s => esc(s).replace(/\n/g,'<br>');
+document.querySelectorAll('[data-logo]').forEach(i => i.src = i.dataset.logo === 'brasao' ? LOGO_BRASAO : LOGO_WANDA);
+
+let usuario = null, papel = 'professor', fichaAtual = null, fichasRel = [], fichaModal = null;
+const N_LINHAS = 10, N_CONT = 30;   // 10 linhas na 1ª folha; 30 por folha de continuação
+const ACOES = [
+  ['rotacao','Rotação por estações / grupos produtivos'],
+  ['mutirao','Mutirão guiado nas plataformas em sala'],
+  ['tutoria','Tutoria entre pares / monitoria estudantil'],
+  ['roteiro','Roteiro de estudos enxuto para DP / Recuperação'],
+  ['refaccao','Atividade avaliativa com refacção orientada'],
+];
+const PUBLICOS = [['sala','Recomposição e<br>Recuperação em Sala'],['dp','Estudantes em<br>Dependência (DP)'],['plataformas','Regularização nas<br>Plataformas Digitais']];
+const STATUS_TXT = {rascunho:'Rascunho', enviada:'Aguardando visto', vistada:'Com visto'};
+
+function fichaVazia(){
+  return {professor_nome:'', componente:'', turma:'', bimestre:4, ano:2026, data_registro:null,
+    estudantes:Array.from({length:N_LINHAS},()=>({nome:'',situacao:'',freq:'',plataformas:'',habilidade:''})),
+    acoes:{}, acao_outra:'', plano:{sala:{},dp:{},plataformas:{}}, status:'rascunho'};
+}
+function normaliza(f){
+  const v = fichaVazia(); const o = Object.assign(v, f||{});
+  const orig = (f?.estudantes||[]).slice();
+  while(orig.length>N_LINHAS && !Object.values(orig.at(-1)||{}).some(v=>String(v||'').trim())) orig.pop();
+  o.estudantes = Array.from({length:Math.max(N_LINHAS, orig.length)},(_,i)=>Object.assign({nome:'',situacao:'',freq:'',plataformas:'',habilidade:''},orig[i]||{}));
+  o.plano = Object.assign({sala:{},dp:{},plataformas:{}}, f?.plano||{});
+  o.acoes = f?.acoes||{};
+  return o;
+}
+const dataBR = d => { if(!d) return ''; const [y,m,dd]=d.split('-'); return `${dd}/${m}/${y}`; };
+const dataHoraBR = t => t ? new Date(t).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}) : '';
+
+/* ===================== FOLHA (mesmo HTML p/ edição e PDF) ===================== */
+function folhaHTML(f, edit){
+  f = normaliza(f);
+  const inp = (path,val,attrs='') => edit ? `<input data-p="${path}" value="${esc(val)}" ${attrs}>` : esc(val);
+  const sel = (path,val,opts) => edit
+    ? `<select data-p="${path}"><option value=""></option>${opts.map(o=>`<option ${o===val?'selected':''}>${o}</option>`).join('')}</select>`
+    : esc(val);
+  const ta = (path,val) => edit ? `<textarea data-p="${path}">${esc(val)}</textarea>` : nl(val);
+
+  let dReg;
+  if(edit){ dReg = `<input type="date" data-p="data_registro" value="${esc(f.data_registro||'')}">`; }
+  else if(f.data_registro){ const [y,m,d]=f.data_registro.split('-'); dReg = `<u style="text-decoration:none;border-bottom:1px solid #333;padding:0 4px">${d}</u> / <u style="text-decoration:none;border-bottom:1px solid #333;padding:0 4px">${m}</u> / ${y}`; }
+  else dReg = '_____ / _____ / ' + f.ano;
+
+  const bim = edit
+    ? `<select data-p="bimestre" style="width:auto;display:inline-block;font-size:14px;padding:0;background:var(--azul);color:#fff;border:1px solid #fff">${[1,2,3,4].map(b=>`<option value="${b}" ${+f.bimestre===b?'selected':''}>${b}º</option>`).join('')}</select>`
+    : f.bimestre + 'º';
+
+  const linhaHTML = (e,i)=>`<tr>
+    <td class="num">${String(i+1).padStart(2,'0')}</td>
+    <td data-r="Nome do Estudante">${inp(`estudantes.${i}.nome`,e.nome)}</td>
+    <td class="c" data-r="Situação">${sel(`estudantes.${i}.situacao`,e.situacao,['DEF','REC','DP'])}</td>
+    <td class="c" data-r="Freq.">${inp(`estudantes.${i}.freq`,e.freq,'placeholder="%"')}</td>
+    <td class="c" data-r="Plataformas">${sel(`estudantes.${i}.plataformas`,e.plataformas,['Alta','Média','Baixa','Nula'])}</td>
+    <td data-r="Habilidade / Conteúdo Prioritário">${inp(`estudantes.${i}.habilidade`,e.habilidade)}</td></tr>`;
+  const linhas = f.estudantes.map((e,i)=>linhaHTML(e,i)).join('');   // todos os estudantes na mesma folha, em sequência
+  const cabTab = `<colgroup><col style="width:34px"><col style="width:212px"><col style="width:82px"><col style="width:62px"><col style="width:92px"><col></colgroup>
+      <thead><tr><th>Nº</th><th>Nome do Estudante</th><th style="text-align:center">Situação</th><th style="text-align:center">Freq.</th><th style="text-align:center">Plataformas</th><th>Habilidade / Conteúdo Prioritário</th></tr></thead>`;
+  let continuacao = '';
+  for(let ini=f.estudantes.length, pg=2; ini<f.estudantes.length; ini+=N_CONT, pg++){
+    const bloco = f.estudantes.slice(ini, ini+N_CONT).map((e,k)=>linhaHTML(e,ini+k)).join('');
+    continuacao += `<div class="page cont ${edit?'edit':''}">
+      <div class="pg-barra">FICHA DE MAPEAMENTO E RECOMPOSIÇÃO • ${f.bimestre}º BIMESTRE / ${esc(f.ano)} — CONTINUAÇÃO (folha ${pg})</div>
+      <div class="pg-ident">
+        <div class="f"><span class="rot">Professor(a):</span><span class="v">${esc(f.professor_nome)}</span></div>
+        <div class="f"><span class="rot">Componente Curricular:</span><span class="v">${esc(f.componente)}</span></div>
+        <div class="f"><span class="rot">Turma / Série:</span><span class="v">${esc(f.turma)}</span></div>
+      </div>
+      <div class="pg-sec">1. MAPEAMENTO DE ESTUDANTES (continuação)</div>
+      <table class="pg-tab">${cabTab}<tbody>${bloco}</tbody></table>
+    </div>`;
+  }
+
+  const cx = (k,txt) => edit
+    ? `<label><input type="checkbox" data-p="acoes.${k}" ${f.acoes[k]?'checked':''}><span>${txt}</span></label>`
+    : `<label><span class="cx">( ${f.acoes[k]?'X':'&nbsp;&nbsp;'} )</span><span>${txt}</span></label>`;
+  const ordem = ['rotacao','mutirao','tutoria','roteiro','refaccao'];
+  const acoesHTML = ordem.map(k=>cx(k, ACOES.find(a=>a[0]===k)[1])).join('') +
+    (edit
+      ? `<label><input type="checkbox" data-p="acoes.outra" ${f.acoes.outra?'checked':''}><span>Outra:</span><span class="outra"><input data-p="acao_outra" value="${esc(f.acao_outra)}"></span></label>`
+      : `<label><span class="cx">( ${f.acoes.outra?'X':'&nbsp;&nbsp;'} )</span><span>Outra:</span><span class="outra">${esc(f.acao_outra)}</span></label>`);
+
+  const plano = PUBLICOS.map(([k,rot])=>{
+    const p = f.plano[k]||{};
+    const prazo = edit
+      ? `<div class="prazo">Prazo: <input data-p="plano.${k}.prazo_d" value="${esc(p.prazo_d||'')}" maxlength="2" inputmode="numeric" placeholder="dd"> / <input data-p="plano.${k}.prazo_m" value="${esc(p.prazo_m||'')}" maxlength="2" inputmode="numeric" placeholder="mm"></div>`
+      : `<div class="prazo">Prazo: <u>${esc(p.prazo_d||'')}</u>/<u>${esc(p.prazo_m||'')}</u></div>`;
+    return `<tr><td class="pub">${rot}</td><td>${ta(`plano.${k}.acao`,p.acao||'')}</td><td>${prazo}${edit?`<textarea data-p="plano.${k}.avaliacao" style="min-height:50px" placeholder="Atividade avaliativa">${esc(p.avaliacao||'')}</textarea>`:nl(p.avaliacao||'')}</td></tr>`;
+  }).join('');
+
+  const nomeAss = f.plano.assinatura_prof || f.professor_nome || '';
+  const assProf = (!edit && f.status!=='rascunho' && f.enviada_em) ? `Enviado digitalmente em ${dataHoraBR(f.enviada_em)}` : '';
+  const assCoord = (!edit && f.status==='vistada') ? `Visto digital em ${dataHoraBR(f.visto_em)}` : '';
+  const nomeCoord = f.status==='vistada' ? nomeDoEmail(f.visto_por) : '';
+  const campoAssProf = edit
+    ? `<input data-p="plano.assinatura_prof" id="inpAssProf" value="${esc(nomeAss)}" placeholder="Nome do(a) professor(a)">`
+    : `<div class="nome">${esc(nomeAss)}</div>`;
+  const campoAssCoord = edit
+    ? `<div class="nome">${nomeCoord ? esc(nomeCoord) : '<span class="auto">preenchido ao dar o visto</span>'}</div>`
+    : `<div class="nome">${esc(nomeCoord)}</div>`;
+
+  return `<div class="page ${edit?'edit':''}">
+    <div class="pg-head">
+      <img src="${LOGO_BRASAO}" alt="">
+      <div class="centro">
+        <div class="l1">GOVERNO DO ESTADO DE SÃO PAULO</div>
+        <div class="l2">UNIDADE REGIONAL DE ENSINO GUARULHOS NORTE</div>
+        <div class="l3">E. E. &nbsp;<i>WANDA MASCAGNI DE SÁ</i></div>
+        <div class="l4">e-mail:e908459a@educacao.sp.gov.br</div>
+      </div>
+      <img src="${LOGO_WANDA}" alt="">
+    </div>
+    <div class="pg-barra">FICHA DE MAPEAMENTO E RECOMPOSIÇÃO • ${bim} BIMESTRE / ${esc(f.ano)}</div>
+    <div class="pg-ident">
+      <div class="f"><span class="rot">Professor(a):</span><span class="v">${inp('professor_nome',f.professor_nome, papel==='professor' && f.professor_nome ? 'readonly' : '')}</span></div>
+      <div class="f"><span class="rot">Componente Curricular:</span><span class="v">${edit?campoComp(f):esc(f.componente)}</span></div>
+      <div class="f"><span class="rot">Turma / Série:</span><span class="v">${edit?campoTurma(f):esc(f.turma)}</span></div>
+      <div class="f"><span class="rot">Data do Registro:</span><span class="v">${dReg}</span></div>
+    </div>
+    <div class="pg-sec">1. MAPEAMENTO DE ESTUDANTES (DEFASAGEM, RECUPERAÇÃO E DP)</div>
+    <div class="pg-leg"><b>Legenda:</b> Situação: DEF (Defasagem) | REC (Recuperação) | DP (Dependência) &nbsp;•&nbsp; Entregas nas Plataformas: Alta | Média | Baixa | Nula</div>
+    <table class="pg-tab">
+      ${cabTab}
+      <tbody>${linhas}</tbody>
+    </table>
+    <div class="pg-sec" style="margin-top:16px">2. AÇÕES PRÁTICAS DE RECOMPOSIÇÃO E ENGAJAMENTO ATIVO</div>
+    <div class="pg-acoes">${acoesHTML}</div>
+    <table class="pg-plano">
+      <colgroup><col style="width:200px"><col><col style="width:220px"></colgroup>
+      <thead><tr><th>Público / Foco</th><th>O que será feito na prática (Ação e Estratégia)</th><th>Atividade Avaliativa / Prazo</th></tr></thead>
+      <tbody>${plano}</tbody>
+    </table>
+    <div class="pg-ass">
+      <div><div class="dig">${assProf}</div>${campoAssProf}<div class="ln">Assinatura do(a) Professor(a)</div></div>
+      <div><div class="dig">${assCoord}</div>${campoAssCoord}<div class="ln">Visto da Coordenação Pedagógica</div></div>
+    </div>
+  </div>${continuacao}`;
+}
+
+function lerFolha(){
+  const f = normaliza(fichaAtual);
+  document.querySelectorAll('#folhaEdit [data-p]').forEach(el=>{
+    const partes = el.dataset.p.split('.');
+    let alvo = f; for(let i=0;i<partes.length-1;i++){ alvo = alvo[partes[i]] ??= {}; }
+    const k = partes.at(-1);
+    alvo[k] = el.type==='checkbox' ? el.checked : el.value.trim();
+  });
+  if(f.turma==='__outra') f.turma='';
+  f.estudantes.forEach((e,i)=>{ if(e._auto && (fichaAtual?.estudantes?.[i]?.nome||'') !== e.nome) delete e._auto; });
+  f.bimestre = +f.bimestre || 4;
+  f.data_registro = f.data_registro || null;
+  return f;
+}
+
+/* ===================== PDF ===================== */
+async function gerarPDF(fichas, nome){
+  $('carregando').classList.remove('hidden');
+  try{
+    const { jsPDF } = window.jspdf;
+    const pdf = new jsPDF({unit:'mm', format:'a4', orientation:'portrait'});
+    const area = $('renderArea'); let paginas = 0;
+    for(let i=0;i<fichas.length;i++){
+      area.innerHTML = folhaHTML(fichas[i], false);
+      for(const pg of area.querySelectorAll('.page')){
+        pg.style.boxShadow='none';
+        await Promise.all([...pg.querySelectorAll('img')].map(im=>im.complete?1:new Promise(r=>{im.onload=im.onerror=r})));
+        const canvas = await html2canvas(pg,{scale:2,backgroundColor:'#ffffff',useCORS:true,windowWidth:794});
+        // A folha cresce com o número de estudantes: se couber até 1,6× a altura do A4, reduz para caber
+        // numa página; se for maior, divide em páginas A4.
+        const prop = canvas.height / canvas.width, propA4 = 297/210;
+        if(prop <= propA4*1.6){
+          if(paginas++>0) pdf.addPage();
+          if(prop <= propA4) pdf.addImage(canvas.toDataURL('image/jpeg',0.93),'JPEG',0,0,210,210*prop);
+          else { const w = 297/prop; pdf.addImage(canvas.toDataURL('image/jpeg',0.93),'JPEG',(210-w)/2,0,w,297); }
+        } else {
+          const fatia = Math.floor(canvas.width*propA4);
+          for(let y=0; y<canvas.height; y+=fatia){
+            const c = document.createElement('canvas'); c.width = canvas.width; c.height = Math.min(fatia, canvas.height-y);
+            const g = c.getContext('2d'); g.fillStyle='#fff'; g.fillRect(0,0,c.width,c.height); g.drawImage(canvas,0,-y);
+            if(paginas++>0) pdf.addPage();
+            pdf.addImage(c.toDataURL('image/jpeg',0.93),'JPEG',0,0,210,210*c.height/c.width);
+          }
+        }
+      }
+    }
+    area.innerHTML='';
+    pdf.save(nome);
+  }catch(e){ aviso('Não foi possível gerar o PDF: '+e.message,'erro'); }
+  finally{ $('carregando').classList.add('hidden'); }
+}
+const nomeArq = f => ('Ficha_'+[f.turma,f.componente,f.professor_nome||f.professor_email].filter(Boolean).join('_'))
+  .normalize('NFD').replace(/\p{M}/gu,'').replace(/[^\w\-]+/g,'_').slice(0,90)+'.pdf';
+
+/* ===================== AUTENTICAÇÃO ===================== */
+function msg(el, t, tipo='info'){ $(el).innerHTML = t ? `<div class="msg ${tipo}">${t}</div>` : ''; }
+function aviso(t,tipo='info'){ msg('appMsg',t,tipo); if(t) window.scrollTo({top:0,behavior:'smooth'}); }
+const emailOk = e => /@(prof\.)?educacao\.sp\.gov\.br$/i.test(e);
+
+$('bEntrar').onclick = async ()=>{
+  const email=$('lEmail').value.trim().toLowerCase(), senha=$('lSenha').value;
+  if(!email||!senha) return msg('loginMsg','Informe e-mail e senha.','erro');
+  const { error } = await sb.auth.signInWithPassword({email, password:senha});
+  if(error) msg('loginMsg', error.message.includes('confirm') ? 'Confirme seu e-mail pelo link enviado antes de entrar.' : 'E-mail ou senha incorretos.','erro');
+};
+$('bCriar').onclick = async ()=>{
+  const email=$('lEmail').value.trim().toLowerCase(), senha=$('lSenha').value;
+  if(!emailOk(email)) return msg('loginMsg','Use seu e-mail institucional (@prof.educacao.sp.gov.br).','erro');
+  if(senha.length<6) return msg('loginMsg','A senha precisa ter pelo menos 6 caracteres.','erro');
+  const { data, error } = await sb.auth.signUp({email, password:senha, options:{emailRedirectTo: location.origin+location.pathname}});
+  if(error) return msg('loginMsg', error.message,'erro');
+  msg('loginMsg', data.session ? 'Conta criada!' : 'Conta criada. Abra o link de confirmação enviado ao seu e-mail e depois entre.','ok');
+};
+$('bEsqueci').onclick = async ()=>{
+  const email=$('lEmail').value.trim().toLowerCase();
+  if(!email) return msg('loginMsg','Digite seu e-mail acima primeiro.','erro');
+  const { error } = await sb.auth.resetPasswordForEmail(email,{redirectTo: location.origin+location.pathname});
+  msg('loginMsg', error ? error.message : 'Enviamos um link para redefinir a senha.', error?'erro':'ok');
+};
+$('bSair').onclick = ()=> sb.auth.signOut();
+
+sb.auth.onAuthStateChange(async (ev, session)=>{
+  if(ev==='PASSWORD_RECOVERY'){
+    const nova = prompt('Digite a nova senha (mínimo 6 caracteres):');
+    if(nova){ const {error}=await sb.auth.updateUser({password:nova}); aviso(error?error.message:'Senha alterada.', error?'erro':'ok'); }
+  }
+  setTimeout(()=>iniciar(session),0);
+});
+
+async function iniciar(session){
+  if(!session){ usuario=null; perfil=null; $('app').classList.add('hidden'); $('telaLogin').classList.remove('hidden'); return; }
+  if(usuario?.id === session.user.id) return;
+  usuario = session.user;
+  const { data } = await sb.rpc('mapeamento_papel');
+  papel = data || 'professor';
+  $('telaLogin').classList.add('hidden'); $('app').classList.remove('hidden');
+  $('quemEmail').textContent = usuario.email;
+  $('quemPapel').textContent = {coordenacao:'Coordenação', desenvolvedor:'Desenvolvedor', professor:'Professor(a)'}[papel];
+  const veRelatorio = papel==='coordenacao' || papel==='desenvolvedor';
+  $('painelRelatorio').classList.toggle('hidden', !veRelatorio);
+  $('painelMinhas').classList.toggle('hidden', papel==='coordenacao');
+  if(papel==='professor' && !emailOk(usuario.email)) aviso('Seu e-mail não é institucional; você não poderá enviar fichas.','erro');
+  if(papel==='coordenacao'){ tokenAtual = session.access_token; EST = await api().catch(()=>null); }
+  if(papel!=='coordenacao'){
+    await carregarCadastro(session);
+    if(papel==='professor' && !perfil?.nome_completo){ abrirCadastro(true); return; }
+  }
+  mostrarListas();
+}
+
+/* ===================== CADASTRO + HORÁRIO + RECUPERAÇÃO ===================== */
+// Dados (horário de manhã, tarde e noite; turmas; docentes; notas dos 3 bimestres) vêm de /api/dados,
+// que só responde a usuários logados.
+let perfil = null, horario = [], cadSel = new Set(), EST = null, tokenAtual = '';
+const sortBR = (a,b) => a.localeCompare(b,'pt-BR',{numeric:true});
+const semAcento = s => String(s||'').normalize('NFD').replace(/\p{M}/gu,'').toUpperCase();
+const ORDEM_TURNO = {'Manhã':1,'Tarde':2,'Noturno':3};
+const nomeBonito = n => n.toLowerCase().replace(/(^|\s)(\S)/g,(m,a,b)=>a+b.toUpperCase()).replace(/\s(De|Da|Do|Dos|Das|E)\s/g,m=>m.toLowerCase());
+async function api(params){
+  const { data:{ session } } = await sb.auth.getSession();
+  tokenAtual = session?.access_token || tokenAtual;
+  const r = await fetch('/api/dados' + (params ? '?' + new URLSearchParams(params) : ''), { headers:{ Authorization:'Bearer '+tokenAtual } });
+  const j = await r.json().catch(()=>({erro:'Resposta inválida do servidor.'}));
+  if(!r.ok) throw new Error(j.erro || 'Erro '+r.status);
+  return j;
+}
+function docentePorEmail(email){
+  if(!EST) return null;
+  const local = semAcento(email.split('@')[0]).replace(/[^A-Z]/g,'');
+  let melhor = null, pts = 0, empate = false;
+  for(const d of EST.docentes){
+    let s = 0;
+    for(const t of semAcento(d.n).split(/\s+/)) if(t.length>=3 && !['DOS','DAS'].includes(t) && local.includes(t)) s += t.length;
+    if(s>pts){ melhor=d; pts=s; empate=false; } else if(s===pts && s>0) empate=true;
+  }
+  return pts>=5 && !empate ? melhor : null;
+}
+function nomeDoEmail(email){
+  if(!email) return '';
+  if(!String(email).includes('@')) return email;
+  const d = docentePorEmail(email);
+  return d ? nomeBonito(d.n) : email;
+}
+const docentePorNome = n => EST?.docentes.find(d => semAcento(d.n) === semAcento(n)) || null;
+
+async function carregarCadastro(session){
+  tokenAtual = session?.access_token || '';
+  const [p, est] = await Promise.all([
+    sb.from('mapeamento_perfil').select('*').eq('user_id', usuario.id).maybeSingle(),
+    api().catch(e => { console.error(e); return null; })
+  ]);
+  perfil = p.data || null; EST = est;
+  if(EST){
+    horario = [];
+    EST.horario.forEach(x => (x.c.length ? x.c : [null]).forEach(c => horario.push({professor:x.p, turma:x.t, componente:c, incerto:!!x.i, turno:EST.turmas[x.t]?.turno||''})));
+  } else {
+    const hr = await sb.from('mapeamento_horario').select('professor,turma,componente,turno');
+    horario = hr.data || [];
+    aviso('Não foi possível carregar as notas e o horário atualizados. Tente “Atualizar” mais tarde; a ficha pode ser preenchida manualmente.','erro');
+  }
+  // Identificação automática: o nome vem do e-mail institucional (lista docente) e é salvo no cadastro.
+  if(papel!=='coordenacao' && !perfil?.nome_completo){
+    const d = docentePorEmail(usuario.email);
+    if(d){
+      const { data } = await sb.from('mapeamento_perfil').upsert({user_id: usuario.id, email: usuario.email.toLowerCase(), nome_completo: nomeBonito(d.n), nomes_horario: d.a}).select().single();
+      if(data){ perfil = data; aviso(`Olá, ${esc(perfil.nome_completo)}! Identificamos você pelo e-mail e carregamos suas turmas. Se algo estiver errado, use “editar cadastro”.`,'ok'); }
+    }
+  } else if(perfil && !perfil.nomes_horario?.length){
+    const d = docentePorNome(perfil.nome_completo);
+    if(d?.a.length){ const { data } = await sb.from('mapeamento_perfil').update({nomes_horario:d.a}).eq('user_id',usuario.id).select().single(); if(data) perfil=data; }
+  }
+}
+const minhasAulas = () => perfil ? horario.filter(h => (perfil.nomes_horario||[]).includes(h.professor)) : [];
+const minhasTurmas = () => [...new Set(minhasAulas().map(h=>h.turma))].sort(porTurma);
+function porTurma(a,b){ const ta=ORDEM_TURNO[turnoDe(a)]||9, tb=ORDEM_TURNO[turnoDe(b)]||9; return ta-tb || sortBR(a,b); }
+const turnoDe = t => EST?.turmas[t]?.turno || horario.find(h=>h.turma===t)?.turno || '';
+const rotTurma = t => { const tn = turnoDe(t); return tn ? `${t} – ${tn}` : t; };
+const discConfirmadas = (lista = perfil?.nomes_horario) => Object.fromEntries((lista||[]).filter(x=>x.startsWith('=')).map(x=>{ const [t,c]=x.slice(1).split('|'); return [t,(c||'').split(';').filter(Boolean)]; }));
+function compsDoHorario(turma, nomes){ return [...new Set(horario.filter(h=>nomes.includes(h.professor) && h.turma===turma && h.componente).map(h=>h.componente))].sort(sortBR); }
+function compsDaTurma(turma){ const conf = discConfirmadas()[turma]; return conf ? conf.slice().sort(sortBR) : compsDoHorario(turma, perfil?.nomes_horario||[]); }
+function turmaIncerta(turma){ return !discConfirmadas()[turma] && minhasAulas().some(h=>h.turma===turma && h.incerto); }
+function compsTurmaToda(turma){ return EST?.turmas[turma]?.componentes || [...new Set(horario.filter(h=>h.turma===turma && h.componente).map(h=>h.componente))]; }
+function todasComps(){
+  const meus = [...new Set(minhasAulas().filter(h=>h.componente).map(h=>h.componente))];
+  const resto = [...new Set(horario.filter(h=>h.componente).map(h=>h.componente))].filter(c=>!meus.includes(c));
+  return [...meus.sort(sortBR), ...resto.sort(sortBR)];
+}
+function todasTurmas(){ return [...new Set([...(EST?Object.keys(EST.turmas):[]), ...horario.map(h=>h.turma)])].sort(porTurma); }
+function campoTurma(f){
+  const minhas = minhasTurmas();
+  const outras = todasTurmas().filter(t=>!minhas.includes(t));
+  if(f.turma && !minhas.includes(f.turma) && !outras.includes(f.turma)) outras.unshift(f.turma);
+  const op = t => `<option value="${esc(t)}" ${t===f.turma?'selected':''}>${esc(rotTurma(t))}</option>`;
+  return `<select data-p="turma" id="selTurma"><option value="">Escolha a turma…</option>
+    ${minhas.length?`<optgroup label="Minhas turmas">${minhas.map(op).join('')}</optgroup>`:''}
+    ${outras.length?`<optgroup label="${minhas.length?'Outras turmas da escola':'Turmas da escola'}">${outras.map(op).join('')}</optgroup>`:''}</select>`;
+}
+function opcoesComp(turma, atual){
+  const minhas = turma ? compsDaTurma(turma) : [];
+  const daTurma = turma ? compsTurmaToda(turma).filter(c=>!minhas.includes(c)) : [];
+  const resto = turma ? [] : todasComps();
+  const lista = [...minhas, ...daTurma, ...resto];
+  const extra = atual && !lista.includes(atual) ? `<option selected>${esc(atual)}</option>` : '';
+  const op = c => `<option ${c===atual?'selected':''}>${esc(c)}</option>`;
+  return `<option value="">${turma?'Escolha a disciplina…':'Escolha a turma primeiro…'}</option>${extra}
+    ${minhas.length?`<optgroup label="${turma && turmaIncerta(turma) ? 'Prováveis (confirme em “editar cadastro”)' : 'Minhas disciplinas nesta turma'}">${minhas.map(op).join('')}</optgroup>`:''}
+    ${daTurma.length?`<optgroup label="${minhas.length?'Outras disciplinas da turma':'Disciplinas da turma'}">${daTurma.map(op).join('')}</optgroup>`:''}
+    ${resto.length?resto.map(op).join(''):''}`;
+}
+function campoComp(f){ return `<select data-p="componente" id="selComp">${opcoesComp(f.turma, f.componente)}</select>`; }
+function ligarCamposAuto(){
+  const pn = document.querySelector('#folhaEdit [data-p="professor_nome"]'), as = $('inpAssProf');
+  if(pn && as){ let ant = pn.value; pn.addEventListener('input', ()=>{ if(!as.value || as.value===ant) as.value = pn.value; ant = pn.value; }); }
+  const sel = $('selTurma'), sc = $('selComp'); if(!sel || !sc) return;
+  sel.addEventListener('change', ()=>{
+    const cs = compsDaTurma(sel.value);
+    sc.innerHTML = opcoesComp(sel.value, cs.length===1 && !turmaIncerta(sel.value) ? cs[0] : '');
+    if(sc.value) carregarRecuperacao(true); else $('recBox').innerHTML='';
+  });
+  sc.addEventListener('change', ()=> carregarRecuperacao(true));
+}
+
+/* --- alunos que não atingiram 15 pontos (1º + 2º + 3º bimestres) --- */
+let recAtual = null;
+const fmtN = v => v==null ? '—' : String(v).replace('.',',');
+const FREQ_MIN = 75; // frequência mínima exigida (LDB art. 24, VI; regimento da rede estadual de SP)
+function freqDe(a){
+  const bs = (a.freq||[]).filter(Boolean); if(!bs.length) return null;
+  const p = bs.reduce((s,b)=>s+b[0],0), f = bs.reduce((s,b)=>s+b[1],0), j = bs.reduce((s,b)=>s+b[2],0);
+  const dias = p+f+j; if(!dias) return null;
+  return { pct: Math.round(1000*p/dias)/10, faltas: f+j, just: j, dias,
+    bim: (a.freq||[]).map(b=> b && (b[0]+b[1]+b[2]) ? Math.round(100*b[0]/(b[0]+b[1]+b[2])) : null) };
+}
+const fmtPct = v => v==null ? '—' : String(v).replace('.',',')+'%';
+const mediaDe = a => { const ns = a.notas.filter(v=>v!=null); return ns.length ? (a.soma/ns.length).toFixed(1).replace('.',',') : '—'; };
+async function carregarRecuperacao(preencher){
+  const turma = $('selTurma')?.value, comp = $('selComp')?.value;
+  if(!turma || !comp){ $('recBox').innerHTML=''; return; }
+  $('recBox').innerHTML = `<div class="rec-box">Buscando estudantes de ${esc(turma)} em ${esc(comp)}…</div>`;
+  let r;
+  try{ r = await api({tipo:'recuperacao', turma, componente:comp}); }
+  catch(e){ $('recBox').innerHTML = `<div class="rec-box">Não foi possível buscar as notas: ${esc(e.message)}</div>`; return; }
+  if($('selTurma')?.value!==turma || $('selComp')?.value!==comp) return;
+  recAtual = r;
+  if(!r.temNotas){ $('recBox').innerHTML = `<div class="rec-box">Não há notas de <b>${esc(comp)}</b> para a turma <b>${esc(turma)}</b> nos conselhos de classe. Preencha os estudantes manualmente.</div>`; return; }
+  desenharRecBox(r);
+  if(preencher) aplicarRecuperacao(false);
+}
+function celFreq(a){
+  const x = freqDe(a); if(!x) return '<td class="freq">—</td>';
+  const tip = `1º: ${fmtPct(x.bim[0])} · 2º: ${fmtPct(x.bim[1])} · 3º: ${fmtPct(x.bim[2])} — ${x.faltas} falta(s) em ${x.dias} dia(s)${x.just?`, ${x.just} justificada(s)`:''}`;
+  return `<td class="freq ${x.pct<FREQ_MIN?'baixa':''}" title="${esc(tip)}">${fmtPct(Math.round(x.pct))}<small>${x.faltas} faltas</small></td>`;
+}
+function desenharRecBox(r){
+  const n = r.alunos.length;
+  if(!n){ $('recBox').innerHTML = `<div class="rec-box" style="border-left-color:var(--ok)"><h3>Nenhum estudante em recuperação</h3>Todos os estudantes de ${esc(r.turma)} atingiram 15 pontos em ${esc(r.componente)} (1º + 2º + 3º bimestres).</div>`; return; }
+  const parciais = r.alunos.filter(a=>a.parcial).length;
+  const fs = r.alunos.map(freqDe), abaixo = fs.filter(x=>x && x.pct<FREQ_MIN).length, semFreq = fs.filter(x=>!x).length;
+  const avisoFreq = `<div class="freq-resumo ${abaixo?'ruim':'boa'}">${abaixo
+      ? `<b>${abaixo} de ${n}</b> estudante(s) em recuperação estão <b>abaixo de ${FREQ_MIN}% de frequência</b>, o mínimo exigido para aprovação.`
+      : `Todos os estudantes em recuperação com frequência registrada estão com ${FREQ_MIN}% ou mais.`}
+    <span class="freq-nota">Frequência diária (1º ao 3º bimestre) das planilhas de chamada; faltas justificadas e atestados também contam como ausência.${semFreq?` ${semFreq} sem registro encontrado.`:''}</span></div>`;
+  $('recBox').innerHTML = `<div class="rec-box">
+    <h3>${n} estudante${n>1?'s':''} de ${esc(r.turma)} não atingi${n>1?'ram':'u'} 15 pontos em ${esc(r.componente)}</h3>
+    Soma das notas do 1º, 2º e 3º bimestres (conselhos de classe de 2026). Os nomes foram colocados na ficha acima, nesta mesma ordem, com a situação <b>REC</b>.
+    ${avisoFreq}
+    ${parciais?`<div class="parc">* ${parciais} estudante(s) sem nota em algum bimestre (chegou depois, ou EJA com semestre novo): critério usado foi média abaixo de 5 nas notas existentes.</div>`:''}
+    <details open><summary>Notas por bimestre</summary><table><tr><th>Estudante</th><th>1º</th><th>2º</th><th>3º</th><th>Soma</th><th>Média</th><th>Freq.</th></tr>
+      ${r.alunos.map(a=>`<tr><td>${esc(a.nome)}${a.parcial?' <span class="parc">*</span>':''}</td>${a.notas.map(v=>`<td>${fmtN(v)}</td>`).join('')}<td><b>${fmtN(a.soma)}</b></td><td class="media">${mediaDe(a)}</td>${celFreq(a)}</tr>`).join('')}
+    </table></details>
+    <div class="acoes"><button class="btn sec peq" id="bRecarregarRec">Recolocar a lista na ficha</button></div>
+  </div>`;
+  $('bRecarregarRec').onclick = ()=> aplicarRecuperacao(true);
+}
+function aplicarRecuperacao(forcar){
+  if(!recAtual?.alunos?.length) return;
+  const f = lerFolha();
+  const preenchidos = f.estudantes.filter(e=>e.nome);
+  const nomesRec = recAtual.alunos.map(a=>a.nome);
+  const soAuto = preenchidos.every(e=>e._auto);
+  if(preenchidos.length && !soAuto && !forcar){
+    aviso('A ficha já tem estudantes digitados. Para trocar pela lista de recuperação, toque em “Recolocar a lista na ficha”.','info'); return;
+  }
+  if(preenchidos.length && !soAuto && forcar && !confirm('Substituir os estudantes da ficha pela lista de recuperação?')) return;
+  const antigos = Object.fromEntries(preenchidos.map(e=>[e.nome,e]));
+  const freqPorNome = Object.fromEntries(recAtual.alunos.map(a=>{ const x=freqDe(a); return [a.nome, x ? fmtPct(Math.round(x.pct)) : '']; }));
+  f.estudantes = nomesRec.map(n => Object.assign({nome:'',situacao:'',freq:'',plataformas:'',habilidade:''}, antigos[n]||{}, {nome:n, situacao:(antigos[n]?.situacao)||'REC', freq:(antigos[n]?.freq)||freqPorNome[n]||'', _auto:true}));
+  fichaAtual = normaliza(f);
+  redesenharFolha();
+  aviso(`${nomesRec.length} estudante(s) carregado(s) automaticamente na ficha.`,'ok');
+}
+function redesenharFolha(){
+  $('folhaEdit').innerHTML = folhaHTML(fichaAtual, true);
+  ligarCamposAuto();
+}
+
+function abrirCadastro(obrigatorio){
+  ['painelMinhas','painelRelatorio','painelEditor'].forEach(id=>$(id).classList.add('hidden'));
+  $('painelCadastro').classList.remove('hidden');
+  $('bCancelarCad').classList.toggle('hidden', !!obrigatorio);
+  const docs = (EST?.docentes||[]).slice().sort((a,b)=>sortBR(a.n,b.n));
+  const atual = perfil?.nome_completo || '';
+  const dAtual = docentePorNome(atual) || (!atual ? docentePorEmail(usuario.email) : null);
+  $('cDocente').innerHTML = `<option value="">Escolha seu nome…</option>${docs.map(d=>`<option ${d===dAtual?'selected':''}>${esc(d.n)}</option>`).join('')}<option value="__outro" ${atual&&!dAtual?'selected':''}>Meu nome não está na lista</option>`;
+  $('cNome').value = atual && !dAtual ? atual : '';
+  $('cNome').classList.toggle('hidden', $('cDocente').value!=='__outro');
+  cadSel = new Set((perfil?.nomes_horario?.length ? perfil.nomes_horario : (dAtual?.a||[])).filter(x=>!x.startsWith('=')));
+  discSel = Object.fromEntries(Object.entries(discConfirmadas()).map(([t,c])=>[t,new Set(c)]));
+  $('cBusca').value = '';
+  desenharCadastro();
+  if(obrigatorio) aviso('Bem-vindo(a)! Escolha seu nome na lista para carregarmos suas turmas.','info');
+}
+$('cDocente').addEventListener('change', ()=>{
+  const v = $('cDocente').value;
+  $('cNome').classList.toggle('hidden', v!=='__outro');
+  const d = docentePorNome(v); if(d){ cadSel = new Set(d.a); discSel = {}; desenharCadastro(); }
+});
+function desenharCadastro(){
+  const q = semAcento($('cBusca').value.trim());
+  const nomes = [...new Set(horario.map(h=>h.professor))].sort(sortBR);
+  $('cLista').innerHTML = nomes.filter(n=>!q || semAcento(n).includes(q)).map(n=>{
+    const aulas = horario.filter(h=>h.professor===n);
+    const turmas = [...new Set(aulas.map(h=>h.turma))].sort(porTurma);
+    const comps = [...new Set(aulas.filter(h=>h.componente).map(h=>h.componente))];
+    return `<label class="${cadSel.has(n)?'on':''}"><input type="checkbox" data-n="${esc(n)}" ${cadSel.has(n)?'checked':''}><span><b>${esc(n)}</b><small>${esc(comps.join(', ')||'componente não informado')}</small><small>${esc(turmas.join(', '))}</small></span></label>`;
+  }).join('') || '<p>Nenhum nome encontrado.</p>';
+  $('cLista').querySelectorAll('input').forEach(cb=>cb.onchange=()=>{ cb.checked?cadSel.add(cb.dataset.n):cadSel.delete(cb.dataset.n); cb.closest('label').classList.toggle('on',cb.checked); resumoCadastro(); });
+  resumoCadastro();
+}
+let discSel = {};
+function resumoCadastro(){
+  const ts = [...new Set(horario.filter(h=>cadSel.has(h.professor)).map(h=>h.turma))].sort(porTurma);
+  $('cResumo').textContent = cadSel.size ? `Suas turmas: ${ts.join(', ')}` : '';
+  const nomes = [...cadSel];
+  $('cDisc').innerHTML = ts.length ? `<p style="margin:12px 0 4px"><b>Quais disciplinas você dá em cada turma?</b> <span style="font-size:13px;color:#555">(o horário da manhã não informa a disciplina; confira as marcadas com ⚠)</span></p>
+    <div class="disc-turmas">${ts.map(t=>{
+      if(!discSel[t]) discSel[t] = new Set(compsDoHorario(t, nomes));
+      const incerta = !discConfirmadas(perfil?.nomes_horario)[t] && horario.some(h=>cadSel.has(h.professor) && h.turma===t && h.incerto);
+      const comps = [...new Set([...compsTurmaToda(t), ...discSel[t]])];
+      return `<div class="disc-t${incerta?' inc':''}"><b>${esc(rotTurma(t))}</b>${incerta?' <span class="aviso-inc">⚠ confira</span>':''}<div>${comps.map(c=>`<label><input type="checkbox" data-t="${esc(t)}" data-c="${esc(c)}" ${discSel[t].has(c)?'checked':''}> ${esc(c)}</label>`).join('')}</div></div>`;
+    }).join('')}</div>` : '';
+  $('cDisc').querySelectorAll('input').forEach(cb=>cb.onchange=()=>{ const st=discSel[cb.dataset.t]; cb.checked?st.add(cb.dataset.c):st.delete(cb.dataset.c); });
+}
+$('cBusca').addEventListener('input', desenharCadastro);
+$('bCancelarCad').onclick = ()=>{ $('painelCadastro').classList.add('hidden'); aviso(''); mostrarListas(); };
+function listaCadastro(){
+  const ts = new Set(horario.filter(h=>cadSel.has(h.professor)).map(h=>h.turma));
+  const nomes = [...cadSel];
+  const mudou = (t,c) => horario.some(h=>cadSel.has(h.professor) && h.turma===t && h.incerto) || [...c].sort(sortBR).join(';') !== compsDoHorario(t, nomes).join(';');
+  const conf = Object.entries(discSel).filter(([t,c])=>ts.has(t) && c.size && mudou(t,c)).map(([t,c])=>`=${t}|${[...c].sort(sortBR).join(';')}`);
+  return [...cadSel, ...conf];
+}
+$('bSalvarCad').onclick = async ()=>{
+  const v = $('cDocente').value;
+  const nome = v==='__outro' ? $('cNome').value.trim() : (v ? nomeBonito(v) : '');
+  if(!nome) return aviso('Escolha (ou digite) seu nome completo.','erro');
+  if(!cadSel.size) return aviso('Marque como seu nome aparece no horário.','erro');
+  const { data, error } = await sb.from('mapeamento_perfil').upsert({user_id: usuario.id, email: usuario.email.toLowerCase(), nome_completo: nome, nomes_horario: listaCadastro()}).select().single();
+  if(error) return aviso('Não foi possível salvar o cadastro: '+error.message,'erro');
+  perfil = data; localStorage.setItem('mapeamento_nome', nome);
+  $('painelCadastro').classList.add('hidden');
+  aviso('Cadastro salvo! Agora toque em “+ Nova ficha”.','ok');
+  mostrarListas();
+};
+function desenharMeuCad(){
+  if(!perfil){ $('meuCad').innerHTML=''; return; }
+  const inc = minhasTurmas().filter(turmaIncerta);
+  $('meuCad').innerHTML = `<b>${esc(perfil.nome_completo)}</b> · Turmas: ${esc(minhasTurmas().join(', ')||'—')} <button class="link" id="bEditCad">editar cadastro</button>`
+    + (inc.length ? `<div class="msg info" style="margin:8px 0 0">⚠ Confira suas disciplinas em ${esc(inc.join(', '))}: o horário da manhã não informa a disciplina. <button class="link" id="bConfDisc">Conferir agora</button></div>` : '');
+  $('bEditCad').onclick = ()=> abrirCadastro(false);
+  if($('bConfDisc')) $('bConfDisc').onclick = ()=> abrirCadastro(false);
+}
+
+/* ===================== LISTAS ===================== */
+function mostrarListas(){
+  $('painelEditor').classList.add('hidden');
+  $('painelCadastro').classList.add('hidden');
+  if(papel!=='coordenacao') { $('painelMinhas').classList.remove('hidden'); desenharMeuCad(); carregarMinhas(); }
+  if(papel!=='professor') { $('painelRelatorio').classList.remove('hidden'); carregarRelatorio(); }
+}
+
+async function carregarMinhas(){
+  const { data, error } = await sb.from('mapeamento_fichas').select('*').eq('professor_id', usuario.id).order('updated_at',{ascending:false});
+  if(error) return aviso(error.message,'erro');
+  $('tabMinhas').innerHTML = data.length ? `<tr><th>Turma</th><th>Componente</th><th>Bim.</th><th>Situação</th><th>Atualizada</th><th></th></tr>` +
+    data.map(f=>`<tr><td>${esc(f.turma)||'—'}</td><td>${esc(f.componente)||'—'}</td><td>${f.bimestre}º</td><td><span class="st ${f.status}">${STATUS_TXT[f.status]}</span></td><td>${dataHoraBR(f.updated_at)}</td>
+      <td><button class="btn sec peq" data-abrir="${f.id}">${f.status==='vistada' && papel!=='desenvolvedor' ? 'Ver' : 'Abrir'}</button></td></tr>`).join('')
+    : `<tr><td>Nenhuma ficha ainda. Toque em “+ Nova ficha”.</td></tr>`;
+  $('tabMinhas').querySelectorAll('[data-abrir]').forEach(b=>b.onclick=()=>abrirEditor(data.find(f=>f.id===b.dataset.abrir)));
+}
+
+async function carregarRelatorio(){
+  const { data, error } = await sb.from('mapeamento_fichas').select('*').order('updated_at',{ascending:false});
+  if(error) return aviso(error.message,'erro');
+  fichasRel = papel==='desenvolvedor' ? data : data.filter(f=>f.status!=='rascunho');
+  desenharRelatorio();
+}
+function filtradas(){
+  const q=$('fBusca').value.toLowerCase().trim(), st=$('fStatus').value, bi=$('fBim').value;
+  return fichasRel.filter(f=>(!st||f.status===st)&&(!bi||String(f.bimestre)===bi)&&
+    (!q||[f.professor_nome,f.professor_email,f.turma,f.componente].join(' ').toLowerCase().includes(q)));
+}
+function desenharRelatorio(){
+  const lista = filtradas();
+  const cont = {DEF:0,REC:0,DP:0,Nula:0,Baixa:0};
+  lista.forEach(f=>(f.estudantes||[]).forEach(e=>{ if(cont[e.situacao]!==undefined) cont[e.situacao]++; if(e.nome && (e.plataformas==='Nula'||e.plataformas==='Baixa')) cont[e.plataformas]++; }));
+  $('resumo').innerHTML = [
+    [lista.length,'Fichas'],[lista.filter(f=>f.status==='enviada').length,'Aguardando visto'],[lista.filter(f=>f.status==='vistada').length,'Com visto'],
+    [cont.DEF,'Estudantes em DEF'],[cont.REC,'Estudantes em REC'],[cont.DP,'Estudantes em DP'],[cont.Nula+cont.Baixa,'Entregas baixa/nula']
+  ].map(([n,t])=>`<div><b>${n}</b><span>${t}</span></div>`).join('');
+  $('tabRelatorio').innerHTML = lista.length ? `<tr><th>Professor(a)</th><th>Turma</th><th>Componente</th><th>Bim.</th><th>Situação</th><th>Enviada</th><th></th></tr>` +
+    lista.map(f=>`<tr><td>${esc(f.professor_nome||f.professor_email)}</td><td>${esc(f.turma)}</td><td>${esc(f.componente)}</td><td>${f.bimestre}º</td>
+      <td><span class="st ${f.status}">${STATUS_TXT[f.status]}</span></td><td>${dataHoraBR(f.enviada_em)}</td>
+      <td style="white-space:nowrap"><button class="btn peq" data-ver="${f.id}">Ver / PDF</button>
+      ${papel==='desenvolvedor'?` <button class="btn sec peq" data-editar="${f.id}">Editar</button>`:''}</td></tr>`).join('')
+    : `<tr><td>Nenhuma ficha encontrada.</td></tr>`;
+  $('tabRelatorio').querySelectorAll('[data-ver]').forEach(b=>b.onclick=()=>abrirModal(fichasRel.find(f=>f.id===b.dataset.ver)));
+  $('tabRelatorio').querySelectorAll('[data-editar]').forEach(b=>b.onclick=()=>abrirEditor(fichasRel.find(f=>f.id===b.dataset.editar)));
+}
+['fBusca','fStatus','fBim'].forEach(id=>$(id).addEventListener('input',desenharRelatorio));
+$('bAtualizar').onclick = carregarRelatorio;
+$('bPdfTodas').onclick = ()=>{ const l=filtradas(); if(!l.length) return aviso('Nenhuma ficha para exportar.','erro'); gerarPDF(l, `Fichas_Mapeamento_${new Date().toISOString().slice(0,10)}.pdf`); };
+
+/* ===================== EDITOR ===================== */
+$('bNova').onclick = ()=> abrirEditor(null);
+$('bVoltar').onclick = ()=> mostrarListas();
+
+function abrirEditor(f){
+  fichaAtual = f ? normaliza(f) : fichaVazia();
+  if(!f){
+    fichaAtual.professor_nome = perfil?.nome_completo || localStorage.getItem('mapeamento_nome') || '';
+    const d = new Date(); fichaAtual.data_registro = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+    fichaAtual.ano = d.getFullYear();
+    const ts = minhasTurmas(); if(ts.length===1){ fichaAtual.turma = ts[0]; const cs=compsDaTurma(ts[0]); if(cs.length===1 && !turmaIncerta(ts[0])) fichaAtual.componente=cs[0]; }
+  }
+  recAtual = null; $('recBox').innerHTML = '';
+  const bloqueada = fichaAtual.status==='vistada' && papel!=='desenvolvedor';
+  $('painelMinhas').classList.add('hidden'); $('painelRelatorio').classList.add('hidden'); $('painelEditor').classList.remove('hidden');
+  $('folhaEdit').innerHTML = folhaHTML(fichaAtual, !bloqueada);
+  ligarCamposAuto();
+  if(!bloqueada && fichaAtual.turma && fichaAtual.componente) carregarRecuperacao(!f);
+  $('edStatus').innerHTML = f ? `<span class="st ${fichaAtual.status}">${STATUS_TXT[fichaAtual.status]}</span>` : '';
+  $('bSalvar').classList.toggle('hidden', bloqueada);
+  $('bEnviar').classList.toggle('hidden', bloqueada);
+  $('bEnviar').textContent = fichaAtual.status==='rascunho' ? 'Enviar à Coordenação' : 'Salvar alterações';
+  $('bExcluir').classList.toggle('hidden', !f || !(papel==='desenvolvedor' || fichaAtual.status==='rascunho'));
+  if(bloqueada) aviso('Esta ficha já recebeu o visto da Coordenação e não pode mais ser alterada.','info'); else aviso('');
+  window.scrollTo(0,0);
+}
+
+async function salvar(enviar){
+  const f = lerFolha();
+  if(enviar && (!f.professor_nome || !f.turma || !f.componente)) return aviso('Preencha Professor(a), Turma/Série e Componente Curricular antes de enviar.','erro');
+  localStorage.setItem('mapeamento_nome', f.professor_nome);
+  const reg = {professor_nome:f.professor_nome, componente:f.componente, turma:f.turma, bimestre:f.bimestre, ano:f.ano,
+    data_registro:f.data_registro, estudantes:f.estudantes.filter((e,i)=>i<N_LINHAS || e.nome), acoes:f.acoes, acao_outra:f.acao_outra, plano:f.plano};
+  if(enviar && f.status==='rascunho'){ reg.status='enviada'; reg.enviada_em=new Date().toISOString(); }
+  const q = f.id ? sb.from('mapeamento_fichas').update(reg).eq('id',f.id) : sb.from('mapeamento_fichas').insert(reg);
+  const { data, error } = await q.select().single();
+  if(error) return aviso('Não foi possível salvar: '+error.message,'erro');
+  fichaAtual = normaliza(data);
+  if(enviar){ aviso(f.status==='rascunho' ? 'Ficha enviada à Coordenação. Obrigado!' : 'Alterações salvas.','ok'); mostrarListas(); }
+  else { aviso('Rascunho salvo.','ok'); $('edStatus').innerHTML=`<span class="st ${fichaAtual.status}">${STATUS_TXT[fichaAtual.status]}</span>`; $('bExcluir').classList.remove('hidden'); }
+}
+$('bSalvar').onclick = ()=> salvar(false);
+$('bEnviar').onclick = ()=> salvar(true);
+$('bExcluir').onclick = async ()=>{
+  if(!fichaAtual?.id || !confirm('Excluir esta ficha definitivamente?')) return;
+  const { error } = await sb.from('mapeamento_fichas').delete().eq('id',fichaAtual.id);
+  if(error) return aviso(error.message,'erro');
+  aviso('Ficha excluída.','ok'); mostrarListas();
+};
+
+/* ===================== MODAL (Coordenação / Dev) ===================== */
+function ajustarEscala(){
+  const corpo = document.querySelector('.mcorpo'); const pg = $('mEscala').querySelector('.page'); if(!pg) return;
+  const s = Math.min(1,(corpo.clientWidth-40)/794);
+  $('mEscala').style.transform=`scale(${s})`; $('mEscala').style.width='794px'; $('mEscala').style.height='auto'; $('mEscala').style.height=($('mEscala').scrollHeight*s)+'px';
+  $('mEscala').style.margin = s<1 ? '0' : '0 auto';
+}
+function abrirModal(f){
+  fichaModal = f;
+  $('mTitulo').textContent = `${f.professor_nome||f.professor_email} — ${f.turma} — ${f.componente}`;
+  $('mEscala').innerHTML = folhaHTML(f,false);
+  $('mVisto').classList.toggle('hidden', f.status==='rascunho');
+  $('mVisto').textContent = f.status==='vistada' ? 'Remover visto' : 'Dar visto';
+  $('mVisto').className = 'btn peq ' + (f.status==='vistada' ? 'sec' : 'ok');
+  $('modal').classList.remove('hidden'); ajustarEscala();
+}
+window.addEventListener('resize', ajustarEscala);
+$('mFechar').onclick = ()=> $('modal').classList.add('hidden');
+$('mPdf').onclick = ()=> gerarPDF([fichaModal], nomeArq(fichaModal));
+$('mImprimir').onclick = ()=>{ $('printArea').innerHTML = folhaHTML(fichaModal,false); setTimeout(()=>window.print(),300); };
+$('mVisto').onclick = async ()=>{
+  const remover = fichaModal.status==='vistada';
+  if(remover && !confirm('Remover o visto desta ficha? O(a) professor(a) poderá editá-la novamente.')) return;
+  const { error } = await sb.rpc('mapeamento_dar_visto',{p_id:fichaModal.id, p_remover:remover});
+  if(error) return alert(error.message);
+  const { data } = await sb.from('mapeamento_fichas').select('*').eq('id',fichaModal.id).single();
+  const i = fichasRel.findIndex(x=>x.id===data.id); if(i>=0) fichasRel[i]=data;
+  abrirModal(data); desenharRelatorio();
+};
+
+/* ===================== APP (instalação) ===================== */
+if('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(()=>{});
+let pedidoInstalacao = null;
+const instalado = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+window.addEventListener('beforeinstallprompt', ev=>{ ev.preventDefault(); pedidoInstalacao = ev; if(!instalado()) $('bInstalar').classList.remove('hidden'); });
+$('bInstalar').onclick = async ()=>{ if(!pedidoInstalacao) return; pedidoInstalacao.prompt(); await pedidoInstalacao.userChoice; pedidoInstalacao=null; $('bInstalar').classList.add('hidden'); };
+window.addEventListener('appinstalled', ()=> $('bInstalar').classList.add('hidden'));
+if(/iphone|ipad|ipod/i.test(navigator.userAgent) && !instalado()) $('dicaIOS').classList.remove('hidden');
+</script>
+</body>
+</html>
