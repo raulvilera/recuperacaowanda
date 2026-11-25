@@ -8,4 +8,8 @@ module.exports = {
   disciplinas: {
     'RAUL|2D.S.': ['Biologia'],
   },
+  // 'NOME NO HORÁRIO|TURMA' que não valem mais (professor informou que não dá aula na turma)
+  remover: [
+    'RAUL|1TMA',
+  ],
 };

@@ -1,9 +1,10 @@
 // Função da Vercel: entrega horário, turmas e alunos em recuperação
 // somente para usuários autenticados no Supabase da Ficha de Mapeamento.
 const { ESTRUTURA, REC, hashes } = require('./_dados.js');
-const { apelidos, disciplinas = {} } = require('./_ajustes.js');
+const { apelidos, disciplinas = {}, remover = [] } = require('./_ajustes.js');
 const FREQ = require('./_freq.js')(REC);
 for (const d of ESTRUTURA.docentes) if (apelidos[d.n]) d.a = [...new Set([...d.a, ...apelidos[d.n]])];
+ESTRUTURA.horario = ESTRUTURA.horario.filter(h => !remover.includes(`${h.p}|${h.t}`));
 // O horário da manhã não traz a disciplina: as disciplinas dessas aulas foram deduzidas e ficam
 // marcadas como incertas (i), exceto quando o nome já indica a disciplina ou foram confirmadas.
 for (const h of ESTRUTURA.horario) {
