@@ -18,6 +18,26 @@ const SUPABASE_URL = 'https://msqbguispziyazhmwrzh.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_3LJPN4rp4Tl3n6ybuWrP-Q_6n0cCSwy';
 const EMAIL_OK = /@(prof\.)?educacao\.sp\.gov\.br$/i;
 
+// Papel do usuário (coordenacao/desenvolvedor/professor), consultado no Supabase com o token dele
+async function papelDoToken(token) {
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/rpc/mapeamento_papel`, {
+    method: 'POST',
+    headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: '{}',
+  });
+  if (!r.ok) return 'professor';
+  return r.json();
+}
+
+// Recuperação de uma turma em todas as disciplinas (com frequência)
+function recDaTurma(t) {
+  const rec = {};
+  for (const [c, lista] of Object.entries(REC[t] || {})) {
+    rec[c] = lista.map(a => ({ ...a, freq: (FREQ[t] || {})[a.nome] || null }));
+  }
+  return { turma: t, turno: (ESTRUTURA.turmas[t] || {}).turno || '', componentes: (ESTRUTURA.turmas[t] || {}).componentes || [], rec };
+}
+
 async function usuarioDoToken(token) {
   if (!token) return null;
   const r = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
@@ -44,6 +64,15 @@ module.exports = async (req, res) => {
       const lista = ((REC[turma] || {})[componente] || []).map(a => ({ ...a, freq: (FREQ[turma] || {})[a.nome] || null }));
       const temNotas = !!(ESTRUTURA.turmas[turma] && ESTRUTURA.turmas[turma].componentes.includes(componente));
       return res.status(200).json({ turma, componente, temNotas, alunos: lista });
+    }
+    if (tipo === 'turma') {
+      const papel = await papelDoToken(token);
+      if (papel !== 'coordenacao' && papel !== 'desenvolvedor') {
+        return res.status(403).json({ erro: 'Relatório disponível apenas para a Coordenação.' });
+      }
+      if (!turma) return res.status(400).json({ erro: 'Informe a turma.' });
+      const turmas = turma === '*' ? Object.keys(ESTRUTURA.turmas) : [turma];
+      return res.status(200).json({ turmas: turmas.filter(t => ESTRUTURA.turmas[t]).map(recDaTurma) });
     }
     return res.status(200).json(ESTRUTURA);
   } catch (e) {

@@ -132,6 +132,24 @@
   .rec-ok q{color:#334;font-style:italic}
   .notif{background:#e7f5ec;border:1px solid #b9dfc8;color:#174d2e;border-radius:10px;padding:10px 12px;margin:0 0 12px;font-size:14px}
   .notif ul{margin:6px 0 8px 18px;padding:0}
+  .rel-page{width:794px;background:#fff;padding:28px 34px;font-family:Calibri,Carlito,"Segoe UI",Arial,sans-serif;color:#1d2b3a}
+  #rtSaida .rel-page{width:auto;max-width:100%;padding:0}
+  .rel-cab{text-align:center;margin-bottom:12px;line-height:1.35}
+  .rel-cab b{display:block;font-size:15px}
+  .rel-cab .tit{background:var(--azul);color:#fff;font-weight:700;padding:7px;margin-top:8px;font-size:15px}
+  .rel-turma{margin:0 0 22px}
+  .rel-turma h3{margin:0 0 4px;font-size:16px;color:var(--azul-esc)}
+  .rel-turma .sub{font-size:13px;color:#445;margin-bottom:6px}
+  .rel-turma .porc{display:flex;flex-wrap:wrap;gap:5px;margin:4px 0 8px}
+  .chip-d{display:inline-block;border:1px solid #c9d8e6;background:#f3f8fc;border-radius:999px;padding:1px 8px;font-size:12px;margin:2px 3px 2px 0;white-space:nowrap}
+  .chip-d b{color:var(--erro)}
+  table.rel{width:100%;border-collapse:collapse;font-size:13px}
+  table.rel th{background:var(--azul-esc);color:#fff;text-align:left;padding:5px 6px;font-size:12.5px}
+  table.rel td{border-bottom:1px solid #dde6ef;padding:5px 6px;vertical-align:top}
+  table.rel td.n,table.rel th.n{text-align:center;width:46px}
+  table.rel td.f{text-align:center;width:62px;font-weight:700;color:var(--ok)}
+  table.rel td.f.baixa{color:var(--erro)}
+  table.rel tr:nth-child(even) td{background:#fafcfe}
   .modal .mcorpo{flex:1;overflow:auto;padding:20px}
   .escala{transform-origin:top left}
 
@@ -164,6 +182,8 @@
     body > *:not(#printArea){display:none!important}
     #printArea{display:block!important}
     #printArea .page{box-shadow:none;margin:0;page-break-after:always}
+    #printArea .rel-page{width:auto;padding:12mm}
+    #printArea .rel-turma{page-break-inside:avoid}
     @page{size:A4;margin:0}
   }
   #printArea{display:none}
@@ -246,6 +266,18 @@
         <button class="btn sec peq" id="bAtualizar">Atualizar</button>
       </div>
       <div class="scroll-x"><table class="lista" id="tabRelatorio"></table></div>
+
+      <h2 style="margin-top:26px">Recuperação por turma</h2>
+      <p style="margin:-6px 0 10px;font-size:13.5px;color:#555">Disciplinas em que cada estudante ficou em recuperação (soma do 1º ao 3º bimestre abaixo de 15 pontos), com a frequência.</p>
+      <div class="filtros">
+        <select id="rtTurma"><option value="">Escolha a turma…</option></select>
+        <select id="rtComp"><option value="">Todas as disciplinas</option></select>
+      </div>
+      <div class="linha-acoes" style="margin-bottom:10px">
+        <button class="btn peq" id="rtPdf" disabled>Baixar PDF</button>
+        <button class="btn sec peq" id="rtImprimir" disabled>Imprimir</button>
+      </div>
+      <div id="rtSaida"></div>
     </section>
 
     <!-- Cadastro do professor (primeiro acesso) -->
@@ -839,7 +871,7 @@ function mostrarListas(){
   $('painelEditor').classList.add('hidden');
   $('painelCadastro').classList.add('hidden');
   if(papel!=='coordenacao') { $('painelMinhas').classList.remove('hidden'); desenharMeuCad(); carregarMinhas(); }
-  if(papel!=='professor') { $('painelRelatorio').classList.remove('hidden'); carregarRelatorio(); }
+  if(papel!=='professor') { $('painelRelatorio').classList.remove('hidden'); carregarRelatorio(); if($('rtTurma').options.length<3) prepararRelTurma(); }
 }
 
 // Aviso ao professor: fichas que a Coordenação recebeu ou vistou desde o último acesso
@@ -898,6 +930,109 @@ function desenharRelatorio(){
 ['fBusca','fStatus','fBim'].forEach(id=>$(id).addEventListener('input',desenharRelatorio));
 $('bAtualizar').onclick = carregarRelatorio;
 $('bPdfTodas').onclick = ()=>{ const l=filtradas(); if(!l.length) return aviso('Nenhuma ficha para exportar.','erro'); gerarPDF(l, `Fichas_Mapeamento_${new Date().toISOString().slice(0,10)}.pdf`); };
+
+/* ===================== RECUPERAÇÃO POR TURMA (Coordenação) ===================== */
+let relDados = null;
+function prepararRelTurma(){
+  const ts = EST ? Object.keys(EST.turmas).sort(porTurma) : [];
+  $('rtTurma').innerHTML = `<option value="">Escolha a turma…</option><option value="*">Todas as turmas</option>` +
+    ts.map(t=>`<option value="${esc(t)}">${esc(rotTurma(t))}</option>`).join('');
+}
+function alunosDaTurma(tr, comp){
+  const porAluno = {};
+  for(const c of tr.componentes){
+    if(comp && c!==comp) continue;
+    for(const a of (tr.rec[c]||[])){
+      const x = porAluno[a.nome] ||= {nome:a.nome, disc:[], freq:a.freq};
+      x.disc.push({c, soma:a.soma, parcial:a.parcial});
+    }
+  }
+  if(comp) for(const x of Object.values(porAluno)){
+    x.outras = tr.componentes.filter(c=>c!==comp && (tr.rec[c]||[]).some(a=>a.nome===x.nome));
+  }
+  return Object.values(porAluno).sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR'));
+}
+function relTurmaHTML(tr, comp){
+  const al = alunosDaTurma(tr, comp);
+  const cont = tr.componentes.map(c=>[c,(tr.rec[c]||[]).length]).filter(([c,n])=>n && (!comp||c===comp));
+  const abaixo = al.filter(x=>{ const f=freqDe(x); return f && f.pct<FREQ_MIN; }).length;
+  const linhas = al.map((x,i)=>{ const f = freqDe(x);
+    return `<tr><td class="n">${i+1}</td><td>${esc(x.nome)}</td>
+      <td>${x.disc.map(d=>`<span class="chip-d">${esc(d.c)} <b>${fmtN(d.soma)}</b>${d.parcial?'*':''}</span>`).join('')}${x.outras?.length?`<div style="font-size:11.5px;color:#667;margin-top:2px">Também em: ${esc(x.outras.join(', '))}</div>`:''}</td>
+      <td class="n"><b>${comp ? 1 + (x.outras?.length||0) : x.disc.length}</b></td>
+      <td class="f ${f && f.pct<FREQ_MIN?'baixa':''}">${f?fmtPct(Math.round(f.pct)):'—'}</td></tr>`; }).join('');
+  return `<div class="rel-turma">
+    <h3>Turma ${esc(tr.turma)}${tr.turno?` – ${esc(tr.turno)}`:''}</h3>
+    <div class="sub"><b>${al.length}</b> estudante(s) em recuperação${comp?` em <b>${esc(comp)}</b>`:''}${abaixo?` · <b style="color:var(--erro)">${abaixo}</b> abaixo de ${FREQ_MIN}% de frequência`:''}</div>
+    ${!comp && cont.length ? `<div class="porc">${cont.map(([c,n])=>`<span class="chip-d">${esc(c)}: <b>${n}</b></span>`).join('')}</div>` : ''}
+    ${al.length ? `<table class="rel"><tr><th class="n">Nº</th><th>Estudante</th><th>Disciplinas em recuperação (soma dos 3 bimestres)</th><th class="n">Qtde</th><th class="n">Freq.</th></tr>${linhas}</table>`
+      : '<p style="font-size:13px;color:var(--ok)">Nenhum estudante em recuperação.</p>'}
+  </div>`;
+}
+function relPaginaHTML(){
+  const comp = $('rtComp').value;
+  return `<div class="rel-page">
+    <div class="rel-cab"><b>E. E. WANDA MASCAGNI DE SÁ</b>Unidade Regional de Ensino Guarulhos Norte
+      <div class="tit">RECUPERAÇÃO POR TURMA — 1º AO 3º BIMESTRE / ${new Date().getFullYear()}${comp?` — ${esc(comp.toUpperCase())}`:''}</div>
+      <div style="font-size:12px;color:#556;margin-top:4px">Gerado em ${dataHoraBR(new Date().toISOString())} · * sem nota em algum bimestre (critério: média abaixo de 5) · Freq. = frequência diária</div></div>
+    ${relDados.turmas.map(tr=>relTurmaHTML(tr, comp)).join('')}
+  </div>`;
+}
+function desenharRelTurma(){
+  if(!relDados){ $('rtSaida').innerHTML=''; return; }
+  $('rtSaida').innerHTML = relPaginaHTML();
+  $('rtPdf').disabled = $('rtImprimir').disabled = false;
+}
+$('rtTurma').addEventListener('change', async ()=>{
+  const t = $('rtTurma').value; relDados = null; $('rtPdf').disabled = $('rtImprimir').disabled = true;
+  if(!t){ $('rtSaida').innerHTML=''; return; }
+  $('rtSaida').innerHTML = '<p style="font-size:14px">Carregando…</p>';
+  try{ relDados = await api({tipo:'turma', turma:t}); }
+  catch(e){ $('rtSaida').innerHTML = `<div class="msg erro">${esc(e.message)}</div>`; return; }
+  const comps = [...new Set(relDados.turmas.flatMap(tr=>tr.componentes))].sort(sortBR);
+  const atual = $('rtComp').value;
+  $('rtComp').innerHTML = `<option value="">Todas as disciplinas</option>${comps.map(c=>`<option ${c===atual?'selected':''}>${esc(c)}</option>`).join('')}`;
+  desenharRelTurma();
+});
+$('rtComp').addEventListener('change', desenharRelTurma);
+$('rtImprimir').onclick = ()=>{ $('printArea').innerHTML = relPaginaHTML(); setTimeout(()=>window.print(),300); };
+$('rtPdf').onclick = async ()=>{
+  $('carregando').classList.remove('hidden');
+  try{
+    const { jsPDF } = window.jspdf;
+    const pdf = new jsPDF({unit:'mm', format:'a4', orientation:'portrait'});
+    const area = $('renderArea'); area.innerHTML = relPaginaHTML();
+    const pg = area.firstElementChild;
+    // Cada bloco (cabeçalho e cada turma) vira uma imagem própria; blocos maiores que uma página
+    // são cortados entre as linhas da tabela. Os pedaços vão sendo encaixados nas páginas A4.
+    const MARG = 8, LARG = 210 - 2*MARG, ALT = 297 - 2*MARG;
+    let yPag = MARG, primeira = true;
+    const colocar = (c)=>{
+      const h = LARG * c.height / c.width;
+      if(!primeira && yPag + h > 297 - MARG){ pdf.addPage(); yPag = MARG; }
+      pdf.addImage(c.toDataURL('image/jpeg',0.92),'JPEG',MARG,yPag,LARG,h);
+      yPag += h + 3; primeira = false;
+    };
+    for(const bloco of pg.querySelectorAll(':scope > .rel-cab, :scope > .rel-turma')){
+      const canvas = await html2canvas(bloco,{scale:2,backgroundColor:'#ffffff',windowWidth:794});
+      const escala = canvas.height / bloco.offsetHeight, maxPx = Math.floor(canvas.width*ALT/LARG);
+      const topo = bloco.getBoundingClientRect().top;
+      const cortes = [...bloco.querySelectorAll('tr')].map(el=>Math.round((el.getBoundingClientRect().top - topo)*escala));
+      let y = 0;
+      while(y < canvas.height - 2){
+        let fim = Math.min(y + maxPx, canvas.height);
+        if(fim < canvas.height){ const c = cortes.filter(v=>v>y+50 && v<=fim).pop(); if(c) fim = c; }
+        const c = document.createElement('canvas'); c.width = canvas.width; c.height = fim - y;
+        const g = c.getContext('2d'); g.fillStyle='#fff'; g.fillRect(0,0,c.width,c.height); g.drawImage(canvas,0,-y);
+        colocar(c); y = fim;
+      }
+    }
+    area.innerHTML='';
+    const t = $('rtTurma').value==='*' ? 'todas' : $('rtTurma').value;
+    pdf.save(`Recuperacao_turma_${t}${$('rtComp').value?'_'+$('rtComp').value:''}.pdf`.normalize('NFD').replace(/\p{M}/gu,'').replace(/[^\w.\-]+/g,'_'));
+  }catch(e){ aviso('Não foi possível gerar o PDF: '+e.message,'erro'); }
+  finally{ $('carregando').classList.add('hidden'); }
+};
 
 /* ===================== EDITOR ===================== */
 $('bNova').onclick = ()=> abrirEditor(null);
