@@ -35,6 +35,8 @@
   .btn.peq{padding:6px 10px;font-size:13px}
   .btn:disabled{opacity:.5;cursor:default}
   .topbar .btn.sec{border-color:#fff}
+  .sel-top{border:1px solid #fff;border-radius:6px;padding:4px 6px;font-size:13px;color:var(--azul-tit);max-width:230px}
+  .banner-sim{background:#fff4e0;border:1px solid #f0c987;color:#7a4b00;border-radius:10px;padding:8px 12px;margin-bottom:12px;font-size:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
   main{max-width:1100px;margin:0 auto;padding:16px}
   .card{background:#fff;border-radius:12px;padding:18px;box-shadow:0 1px 3px rgba(0,0,0,.08);margin-bottom:16px}
   .card h2{margin:0 0 12px;font-size:18px;color:var(--azul-esc)}
@@ -247,9 +249,13 @@
   <header class="topbar">
     <h1>Ficha de Mapeamento e Recomposição</h1>
     <span class="quem"><span id="quemEmail"></span> <span class="chip" id="quemPapel"></span></span>
+    <span id="verComoBox" class="hidden" style="display:flex;gap:6px;align-items:center;font-size:13px">Ver como:
+      <select id="verComo" class="sel-top"><option value="desenvolvedor">Desenvolvedor</option><option value="coordenacao">Coordenação</option><option value="professor">Professor(a)…</option></select>
+      <select id="verProf" class="sel-top hidden"></select></span>
     <button class="btn sec peq" id="bSair">Sair</button>
   </header>
   <main>
+    <div id="bannerSim" class="banner-sim hidden"></div>
     <div id="appMsg"></div>
 
     <!-- Relatório: só Coordenação e Desenvolvedor -->
@@ -354,6 +360,8 @@ const nl = s => esc(s).replace(/\n/g,'<br>');
 document.querySelectorAll('[data-logo]').forEach(i => i.src = i.dataset.logo === 'brasao' ? LOGO_BRASAO : LOGO_WANDA);
 
 let usuario = null, papel = 'professor', fichaAtual = null, fichasRel = [], fichaModal = null;
+let papelReal = 'professor', perfilReal = null;   // desenvolvedor pode "ver como" outro perfil
+const simulandoProf = () => papelReal==='desenvolvedor' && papel==='professor';
 const N_LINHAS = 10, N_CONT = 30;   // 10 linhas na 1ª folha; 30 por folha de continuação
 const ACOES = [
   ['rotacao','Rotação por estações / grupos produtivos'],
@@ -587,7 +595,8 @@ async function iniciar(session){
   if(usuario?.id === session.user.id) return;
   usuario = session.user;
   const { data } = await sb.rpc('mapeamento_papel');
-  papel = data || 'professor';
+  papel = papelReal = data || 'professor';
+  $('verComoBox').classList.toggle('hidden', papelReal!=='desenvolvedor'); $('verComo').value = 'desenvolvedor'; $('verProf').classList.add('hidden'); $('bannerSim').classList.add('hidden');
   $('telaLogin').classList.add('hidden'); $('app').classList.remove('hidden');
   $('quemEmail').textContent = usuario.email;
   $('quemPapel').textContent = {coordenacao:'Coordenação', desenvolvedor:'Desenvolvedor', professor:'Professor(a)'}[papel];
@@ -600,8 +609,38 @@ async function iniciar(session){
     await carregarCadastro(session);
     if(papel==='professor' && !perfil?.nome_completo){ abrirCadastro(true); return; }
   }
+  perfilReal = perfil;
+  if(papelReal==='desenvolvedor') prepararVerComo();
   mostrarListas();
 }
+
+/* --- Desenvolvedor: ver o site como Coordenação ou como um(a) professor(a) --- */
+function prepararVerComo(){
+  const docs = (EST?.docentes||[]).filter(d=>d.a?.length).slice().sort((a,b)=>sortBR(a.n,b.n));
+  $('verProf').innerHTML = `<option value="">Escolha o(a) professor(a)…</option>` + docs.map(d=>`<option>${esc(d.n)}</option>`).join('');
+}
+function aplicarVisao(){
+  const v = $('verComo').value;
+  $('verProf').classList.toggle('hidden', v!=='professor');
+  if(v==='professor' && !$('verProf').value){ return; }
+  papel = v;
+  if(v==='professor'){
+    const d = docentePorNome($('verProf').value);
+    perfil = { user_id: usuario.id, nome_completo: nomeBonito(d.n), nomes_horario: d.a.slice(), simulado: true };
+  } else perfil = perfilReal;
+  $('quemPapel').textContent = {coordenacao:'Coordenação', desenvolvedor:'Desenvolvedor', professor:'Professor(a)'}[papel];
+  const sim = papel !== papelReal;
+  $('bannerSim').classList.toggle('hidden', !sim);
+  if(sim) $('bannerSim').innerHTML = `👁 <span>Você está vendo o site como <b>${papel==='professor' ? esc(perfil.nome_completo) : 'Coordenação'}</b>. ${papel==='professor'
+      ? 'É só visualização: nada que você fizer aqui é salvo.' : 'As ações (confirmar recebimento, dar visto) são feitas de verdade, com a sua conta.'}</span>
+      <button class="btn sec peq" id="bSairSim">Voltar a Desenvolvedor</button>`;
+  if(sim) $('bSairSim').onclick = ()=>{ $('verComo').value='desenvolvedor'; aplicarVisao(); };
+  ['painelEditor','painelCadastro','painelMinhas','painelRelatorio'].forEach(id=>$(id).classList.add('hidden'));
+  $('modal').classList.add('hidden'); aviso('');
+  mostrarListas();
+}
+$('verComo').addEventListener('change', ()=>{ if($('verComo').value!=='professor') $('verProf').value=''; aplicarVisao(); });
+$('verProf').addEventListener('change', aplicarVisao);
 
 /* ===================== CADASTRO + HORÁRIO + RECUPERAÇÃO ===================== */
 // Dados (horário de manhã, tarde e noite; turmas; docentes; notas dos 3 bimestres) vêm de /api/dados,
@@ -846,6 +885,7 @@ function listaCadastro(){
   return [...cadSel, ...conf];
 }
 $('bSalvarCad').onclick = async ()=>{
+  if(simulandoProf()) return aviso('Modo visualização: o cadastro de outro(a) professor(a) não é alterado.','info');
   const v = $('cDocente').value;
   const nome = v==='__outro' ? $('cNome').value.trim() : (v ? nomeBonito(v) : '');
   if(!nome) return aviso('Escolha (ou digite) seu nome completo.','erro');
@@ -876,7 +916,7 @@ function mostrarListas(){
 
 // Aviso ao professor: fichas que a Coordenação recebeu ou vistou desde o último acesso
 function avisarRecebimentos(fichas){
-  const chave = 'mapeamento_avisos_' + usuario.id;
+  const chave = 'mapeamento_avisos_' + usuario.id + (simulandoProf() ? '_' + perfil.nome_completo : '');
   let visto = ''; try{ visto = localStorage.getItem(chave) || ''; }catch(e){}
   const ev = f => [f.recebida_em, f.visto_em].filter(Boolean).sort().at(-1) || '';
   const novos = fichas.filter(f => ev(f) && ev(f) > visto);
@@ -889,7 +929,9 @@ function avisarRecebimentos(fichas){
   $('bNotifOk').onclick = ()=>{ try{ localStorage.setItem(chave, novos.map(ev).sort().at(-1)); }catch(e){} caixa.innerHTML=''; };
 }
 async function carregarMinhas(){
-  const { data, error } = await sb.from('mapeamento_fichas').select('*').eq('professor_id', usuario.id).order('updated_at',{ascending:false});
+  let q = sb.from('mapeamento_fichas').select('*');
+  q = simulandoProf() ? q.eq('professor_nome', perfil.nome_completo) : q.eq('professor_id', usuario.id);
+  const { data, error } = await q.order('updated_at',{ascending:false});
   if(error) return aviso(error.message,'erro');
   avisarRecebimentos(data);
   $('tabMinhas').innerHTML = data.length ? `<tr><th>Turma</th><th>Componente</th><th>Bim.</th><th>Situação</th><th>Atualizada</th><th></th></tr>` +
@@ -1062,6 +1104,7 @@ function abrirEditor(f){
 }
 
 async function salvar(enviar){
+  if(simulandoProf()) return aviso('Modo visualização: como você está vendo o site como outro(a) professor(a), nada é salvo.','info');
   const f = lerFolha();
   if(enviar && (!f.professor_nome || !f.turma || !f.componente)) return aviso('Preencha Professor(a), Turma/Série e Componente Curricular antes de enviar.','erro');
   localStorage.setItem('mapeamento_nome', f.professor_nome);
@@ -1078,6 +1121,7 @@ async function salvar(enviar){
 $('bSalvar').onclick = ()=> salvar(false);
 $('bEnviar').onclick = ()=> salvar(true);
 $('bExcluir').onclick = async ()=>{
+  if(simulandoProf()) return aviso('Modo visualização: nada é excluído.','info');
   if(!fichaAtual?.id || !confirm('Excluir esta ficha definitivamente?')) return;
   const { error } = await sb.from('mapeamento_fichas').delete().eq('id',fichaAtual.id);
   if(error) return aviso(error.message,'erro');
