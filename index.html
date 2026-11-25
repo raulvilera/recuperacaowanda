@@ -214,6 +214,20 @@
   }
   #printArea{display:none}
   .page.cont .pg-barra{margin-top:0}
+  .guia-box{max-width:794px;margin:0 auto 14px;background:#fff;border:1px solid var(--linha);border-left:6px solid var(--azul);border-radius:12px;padding:14px 18px;font-size:14.5px;line-height:1.4}
+  .guia-box h3{margin:0 0 4px;font-size:16px;color:var(--azul-esc)}
+  .guia-box .sub{color:#556;font-size:13px;margin-bottom:8px}
+  .guia-box .bims{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 8px;align-items:center;font-size:13.5px}
+  .guia-box .bims label{border:1px solid var(--linha);border-radius:14px;padding:2px 10px;cursor:pointer;display:flex;gap:4px;align-items:center}
+  .guia-box .aes{max-height:260px;overflow:auto;border:1px solid #e3e9f0;border-radius:8px;padding:4px 8px}
+  .guia-box .aes label{display:flex;gap:8px;align-items:flex-start;padding:5px 0;border-bottom:1px dashed #e8edf3;font-size:13.5px;cursor:pointer}
+  .guia-box .aes label:last-child{border-bottom:0}
+  .guia-box .aes input{width:auto;margin-top:3px}
+  .guia-box .cod{font-weight:700;color:var(--azul-esc);white-space:nowrap}
+  .guia-box .bb{color:#667;font-size:12px;white-space:nowrap}
+  .guia-box .linha-acoes{margin-top:10px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .guia-box .auto{font-size:13px;color:#445;display:flex;gap:5px;align-items:center}
+  .guia-box .auto input{width:auto}
   .rec-box{max-width:794px;margin:18px auto 14px;background:#fff;border:1px solid var(--linha);border-left:6px solid var(--alerta);border-radius:12px;padding:16px 20px;font-size:15.5px;line-height:1.45}
   .rec-box h3{margin:0 0 8px;font-size:19px;color:var(--azul-tit)}
   .rec-box table{border-collapse:collapse;width:100%;table-layout:fixed;font-size:15.5px;margin-top:10px}
@@ -338,6 +352,7 @@
       <div class="linha-acoes" style="margin-bottom:10px"><button class="btn sec peq" id="bVoltar">← Voltar</button><span id="edStatus"></span></div>
       <div class="folha-wrap"><div id="folhaEdit"></div></div>
       <div id="recBox"></div>
+      <div id="guiaBox"></div>
       <div class="barra-edit">
         <button class="btn perigo peq hidden" id="bExcluir">Excluir</button>
         <button class="btn sec peq hidden" id="bCancelarEnvio" style="border-color:var(--erro);color:var(--erro)">Cancelar envio</button>
@@ -776,7 +791,134 @@ function ligarCamposAuto(){
     sc.innerHTML = opcoesComp(sel.value, cs.length===1 && !turmaIncerta(sel.value) ? cs[0] : '');
     if(sc.value) carregarRecuperacao(true); else $('recBox').innerHTML='';
   });
-  sc.addEventListener('change', ()=> carregarRecuperacao(true));
+  sc.addEventListener('change', ()=>{ carregarRecuperacao(true); montarGuia(); });
+  sel.addEventListener('change', ()=> montarGuia());
+  ligarAcoesGuia();
+  montarGuia();
+}
+
+/* --- Guia Priorizado 2026: preenche "Recomposição e Recuperação em Sala" a partir das ações marcadas --- */
+const GUIA_COMP = {'Matemática':'MAT','Língua Portuguesa':'LP','História':'HIS','Geografia':'GEO','Arte':'ARTE','Língua Inglesa':'ING',
+  'Educação Física':'EDF','Ciências':'CIE','Biologia':'BIO','Química':'QUI','Física':'FIS','Sociologia':'SOCIO','Filosofia':'FILO'};
+let GUIAS = null, guiaUltimo = {acao:'', aval:''}, guiaCtx = null;
+async function carregarGuias(){
+  if(GUIAS) return GUIAS;
+  const r = await fetch('/guias.json', {cache:'force-cache'}); if(!r.ok) throw new Error('guias '+r.status);
+  return GUIAS = await r.json();
+}
+function serieDaTurma(t){
+  const m = String(t||'').match(/^(\d)/); if(!m) return null;
+  const n = +m[1], eja = /TM/i.test(t);
+  return n>=6 ? {etapa:'AF', n, rot:`${n}º ano`, eja} : (n>=1 && n<=3 ? {etapa:'EM', n, rot:`${n}ª série`, eja} : null);
+}
+const fmtBims = b => { const a=[...new Set(String(b))].map(Number).sort(); if(!a.length) return ''; if(a.length===1) return `${a[0]}º bim.`; return (a.length>2 && a.at(-1)-a[0]===a.length-1 ? `${a[0]}º ao ${a.at(-1)}º` : juntarE(a.map(v=>v+'º')))+' bim.'; };
+const faixas = ns => { const a=[...new Set(ns)].sort((x,y)=>x-y), out=[]; for(let i=0;i<a.length;){ let j=i; while(j+1<a.length && a[j+1]===a[j]+1) j++; out.push(j>i+1 ? `${a[i]} a ${a[j]}` : (j===i+1 ? `${a[i]}, ${a[j]}` : `${a[i]}`)); i=j+1; } return out.join(', '); };
+const juntarE = a => a.length<2 ? (a[0]||'') : a.slice(0,-1).join(', ')+' e '+a.at(-1);
+const minusc1 = s => s ? s[0].toLowerCase()+s.slice(1) : s;
+
+function textoGuia(ctx){
+  const f = lerFolha(), ac = f.acoes||{};
+  const aes = ctx.lista.filter(a=>ctx.sel.has(a.id));
+  const ids = aes.map(a=>a.id);
+  const linhas = [];
+  if(aes.length){
+    const bs = [...new Set(aes.flatMap(a=>[...a.b]).filter(b=>ctx.bims.has(b)))].sort().join('');
+    linhas.push(`Retomada das Aprendizagens Essenciais do Guia Priorizado 2026 (${ctx.comp} – ${ctx.serie.rot}, ${fmtBims(bs)}):`);
+    aes.forEach(a=> linhas.push(`• ${a.id}${a.h.length?` (${a.h.join(', ')})`:''} – ${a.t}`));
+  } else {
+    linhas.push(ctx.lista.length ? 'Aprendizagens Essenciais: selecione no quadro do Guia Priorizado.' : `Aprendizagens Essenciais / habilidades: A confirmar (não há Guia Priorizado de ${ctx.comp} para ${ctx.serie?ctx.serie.rot:'esta turma'}).`);
+  }
+  const conts = [...new Set(aes.flatMap(a=>a.c||[]))].slice(0,4);
+  const mds = {}; aes.forEach(a=>(a.md||[]).forEach(m=>{ const [b,resto]=m.split(': aulas '); (mds[b] ??= new Set()); resto.split(', ').forEach(n=>mds[b].add(+n)); }));
+  const mdTxt = Object.keys(mds).sort().map(b=>`${b} aulas ${faixas([...mds[b]])}`).join('; ');
+  const muitas = ids.length>3;
+  const alvo = !ids.length ? 'cada aprendizagem' : (ids.length>3 ? 'as AEs acima' : juntarE(ids));
+  const est = [];
+  if(ac.rotacao)  est.push(`Rotação por estações / grupos produtivos: uma estação por aprendizagem${ids.length&&ids.length<=3?` (${alvo})`:''}, com situações-problema em níveis crescentes, grupos formados a partir do mapeamento e mediação do(a) professor(a) nas estações de maior dificuldade.`);
+  if(ac.mutirao)  est.push(`Mutirão guiado nas plataformas em sala: realização orientada das tarefas pendentes relacionadas ${muitas?'às AEs acima':(ids.length?'a '+alvo:'às aprendizagens retomadas')}, com acompanhamento das entregas de cada estudante.`);
+  if(ac.tutoria)  est.push(`Tutoria entre pares / monitoria: estudantes que já consolidaram ${alvo} apoiam os colegas em recuperação, com roteiro de perguntas e checagem do(a) professor(a).`);
+  if(ac.roteiro)  est.push(`Roteiro de estudos enxuto${conts.length?`: ${juntarE(conts.map(minusc1))}`:''}${mdTxt?` (Material Digital – ${mdTxt})`:''}, com exemplo resolvido, exercícios graduados e autocorreção.`);
+  if(ac.refaccao) est.push(`Atividade avaliativa com refacção orientada: devolutiva individual dos erros e nova resolução das questões ${muitas?'das AEs acima':(ids.length?'de '+alvo:'das aprendizagens retomadas')} que ainda não foram consolidadas.`);
+  if(ac.outra && f.acao_outra) est.push(`${f.acao_outra.replace(/[.\s]+$/,'')}.`);
+  if(!est.length) est.push('Estratégias: marque as ações práticas acima para completar este campo.');
+  linhas.push(...est.map(e=>'• '+e));
+  if(ctx.serie?.eja) linhas.push('Obs.: EJA – adaptar a sequência ao semestre letivo.');
+  const aval = aes.length
+    ? `Atividade com questões de ${juntarE(ids)} no formato Prova Paulista/SARESP${ac.refaccao?', com refacção orientada após a devolutiva':''}.`
+    : (ac.refaccao ? 'Atividade avaliativa com refacção orientada (conteúdo a confirmar).' : '');
+  return {acao: linhas.join('\n'), aval};
+}
+function aplicarGuia(forcar){
+  if(!guiaCtx) return;
+  const ta = document.querySelector('#folhaEdit [data-p="plano.sala.acao"]'), tv = document.querySelector('#folhaEdit [data-p="plano.sala.avaliacao"]');
+  if(!ta) return;
+  const novo = textoGuia(guiaCtx);
+  const livre = v => !v.trim() || v.trim()===guiaUltimo.acao.trim();
+  if(forcar || livre(ta.value)){ ta.value = novo.acao; }
+  if(tv && (forcar || !tv.value.trim() || tv.value.trim()===guiaUltimo.aval.trim())) tv.value = novo.aval;
+  guiaUltimo = novo;
+  [ta,tv].forEach(el=>{ if(el){ el.style.height='auto'; el.style.height=Math.max(72, el.scrollHeight+4)+'px'; } });
+  fichaAtual.plano.sala = Object.assign(fichaAtual.plano.sala||{}, {acao: ta.value, avaliacao: tv?tv.value:'', guia:{turma:guiaCtx.turma, comp:guiaCtx.comp, aes:[...guiaCtx.sel], bims:[...guiaCtx.bims]}});
+}
+function ligarAcoesGuia(){
+  document.querySelectorAll('#folhaEdit [data-p^="acoes."], #folhaEdit [data-p="acao_outra"]').forEach(el=>
+    el.addEventListener(el.type==='checkbox'?'change':'input', ()=>{ if(guiaCtx?.auto) aplicarGuia(false); }));
+}
+async function montarGuia(){
+  const box = $('guiaBox'); if(!box) return;
+  const ta = document.querySelector('#folhaEdit [data-p="plano.sala.acao"]');
+  const turma = $('selTurma')?.value, comp = $('selComp')?.value;
+  if(!ta || !turma || !comp){ box.innerHTML=''; guiaCtx=null; return; }
+  const serie = serieDaTurma(turma), base = GUIA_COMP[comp];
+  let lista = [];
+  try{
+    const G = await carregarGuias();
+    if(serie && base) lista = G[`${base}_${serie.etapa}`]?.[String(serie.n)] || [];
+  }catch(e){ box.innerHTML = `<div class="guia-box">Não foi possível carregar os Guias Priorizados agora.</div>`; return; }
+  if($('selTurma')?.value!==turma || $('selComp')?.value!==comp) return;   // trocou enquanto carregava
+  let salvo = fichaAtual?.plano?.sala?.guia;
+  if(salvo && (salvo.turma!==turma || salvo.comp!==comp)) salvo = null;
+  const bims = new Set(salvo?.bims?.length ? salvo.bims : ['1','2','3']);
+  const sel = new Set(salvo?.aes?.length ? salvo.aes.filter(id=>lista.some(a=>a.id===id)) : lista.filter(a=>[...a.b].some(b=>bims.has(b))).map(a=>a.id));
+  guiaCtx = {turma, comp, serie, lista, bims, sel, auto:true};
+  if(!ta.value.trim() && fichaAtual?.plano?.sala?.acao) ta.value = fichaAtual.plano.sala.acao;
+  // texto já salvo nesta ficha conta como "gerado" se bater com o que o guia produziria
+  const atual = textoGuia(guiaCtx); if(ta.value.trim()===atual.acao.trim()) guiaUltimo = atual;
+  desenharGuia();
+  if(!ta.value.trim()) aplicarGuia(false);
+}
+function desenharGuia(){
+  const box = $('guiaBox'), c = guiaCtx; if(!c) return;
+  if(!c.lista.length){
+    box.innerHTML = `<div class="guia-box"><h3>Guia Priorizado 2026</h3>
+      <div class="sub">Não há Guia Priorizado de <b>${esc(c.comp)}</b> para ${esc(c.serie?c.serie.rot:c.turma)} na pasta de Guias. O campo “Recomposição e Recuperação em Sala” é montado só com as ações marcadas e as aprendizagens ficam como <b>A confirmar</b>.</div>
+      <div class="linha-acoes"><button class="btn peq" id="gPreencher">Preencher com as ações marcadas</button>
+      <label class="auto"><input type="checkbox" id="gAuto" ${c.auto?'checked':''}> atualizar ao marcar as ações</label></div></div>`;
+  } else {
+    const vis = c.lista.filter(a=>[...a.b].some(b=>c.bims.has(b)));
+    box.innerHTML = `<div class="guia-box"><h3>Guia Priorizado 2026 — ${esc(c.comp)}, ${esc(c.serie.rot)}</h3>
+      <div class="sub">Marque as Aprendizagens Essenciais a retomar. O campo “Recomposição e Recuperação em Sala” combina essas aprendizagens com as <b>ações práticas</b> marcadas na ficha. Por padrão vêm as do 1º ao 3º bimestre (as notas da recuperação).</div>
+      <div class="bims">Bimestres: ${['1','2','3','4'].map(b=>`<label><input type="checkbox" data-gb="${b}" ${c.bims.has(b)?'checked':''}>${b}º</label>`).join('')}
+        <span style="margin-left:auto;font-size:12.5px"><a href="#" id="gTodas">marcar todas</a> · <a href="#" id="gNenhuma">desmarcar</a></span></div>
+      <div class="aes">${vis.map(a=>`<label><input type="checkbox" data-ga="${esc(a.id)}" ${c.sel.has(a.id)?'checked':''}>
+        <span><span class="cod">${esc(a.id)}</span> <span class="bb">${esc(a.h.join(', '))} · ${esc(fmtBims(a.b))}</span><br>${esc(a.t)}</span></label>`).join('') || '<div style="padding:6px;color:#667">Nenhuma aprendizagem nos bimestres escolhidos.</div>'}</div>
+      <div class="linha-acoes"><button class="btn peq" id="gPreencher">Preencher “Recomposição e Recuperação em Sala”</button>
+      <label class="auto"><input type="checkbox" id="gAuto" ${c.auto?'checked':''}> atualizar ao marcar as ações</label></div></div>`;
+    box.querySelectorAll('[data-gb]').forEach(el=>el.onchange=()=>{
+      const b=el.dataset.gb; if(el.checked){ c.bims.add(b); c.lista.filter(a=>a.b.includes(b)).forEach(a=>c.sel.add(a.id)); }
+      else { c.bims.delete(b); c.lista.filter(a=>![...a.b].some(x=>c.bims.has(x))).forEach(a=>c.sel.delete(a.id)); }
+      desenharGuia(); if(c.auto) aplicarGuia(false);
+    });
+    box.querySelectorAll('[data-ga]').forEach(el=>el.onchange=()=>{ el.checked?c.sel.add(el.dataset.ga):c.sel.delete(el.dataset.ga); if(c.auto) aplicarGuia(false); });
+    $('gTodas').onclick = e=>{ e.preventDefault(); vis.forEach(a=>c.sel.add(a.id)); desenharGuia(); if(c.auto) aplicarGuia(false); };
+    $('gNenhuma').onclick = e=>{ e.preventDefault(); vis.forEach(a=>c.sel.delete(a.id)); desenharGuia(); if(c.auto) aplicarGuia(false); };
+  }
+  $('gPreencher').onclick = ()=>{
+    const ta = document.querySelector('#folhaEdit [data-p="plano.sala.acao"]');
+    if(ta && ta.value.trim() && ta.value.trim()!==guiaUltimo.acao.trim() && !confirm('Substituir o texto já escrito em “Recomposição e Recuperação em Sala”?')) return;
+    aplicarGuia(true); ta?.scrollIntoView({behavior:'smooth', block:'center'});
+  };
+  $('gAuto').onchange = e=>{ c.auto = e.target.checked; if(c.auto) aplicarGuia(false); };
 }
 
 /* --- alunos que não atingiram 15 pontos (1º + 2º + 3º bimestres) --- */
@@ -1122,7 +1264,7 @@ function abrirEditor(f){
     fichaAtual.ano = d.getFullYear();
     const ts = minhasTurmas(); if(ts.length===1){ fichaAtual.turma = ts[0]; const cs=compsDaTurma(ts[0]); if(cs.length===1 && !turmaIncerta(ts[0])) fichaAtual.componente=cs[0]; }
   }
-  recAtual = null; $('recBox').innerHTML = '';
+  recAtual = null; $('recBox').innerHTML = ''; $('guiaBox').innerHTML = ''; guiaUltimo = {acao:'', aval:''};
   const bloqueada = fichaAtual.status==='vistada' && papel!=='desenvolvedor';
   $('painelMinhas').classList.add('hidden'); $('painelRelatorio').classList.add('hidden'); $('painelEditor').classList.remove('hidden');
   $('folhaEdit').innerHTML = folhaHTML(fichaAtual, !bloqueada);
