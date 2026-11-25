@@ -13,8 +13,8 @@ for (const h of ESTRUTURA.horario) {
   if (manha && !/ (FIS|BIO|MAT|ED\.F|OM|PRG)$/.test(h.p)) h.i = 1;
 }
 
-const SUPABASE_URL = 'https://oxohpnappygkmwjyowvq.supabase.co';
-const SUPABASE_KEY = 'sb_publishable_EjJenZkxMWv_I6vXWTz6aQ_iz9XEU4N';
+const SUPABASE_URL = 'https://msqbguispziyazhmwrzh.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_3LJPN4rp4Tl3n6ybuWrP-Q_6n0cCSwy';
 const EMAIL_OK = /@(prof\.)?educacao\.sp\.gov\.br$/i;
 
 async function usuarioDoToken(token) {
