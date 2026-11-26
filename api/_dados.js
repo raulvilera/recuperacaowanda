@@ -714,7 +714,7 @@ SABRINA VICTÓRIA DE SOUZA ALMEIDA|4:6,5,2;5:2,5,3
 VINICIUS FERREIRA DA SILVA|0:5,3,2;1:2,2,2;2:5,3,2;3:4,5,3;4:2,2,1;6:3,2,1;7:2,5,1;8:2,2,1;9:5,3,1;10:3,2,2;11:3,2,2;12:2,2,1;13:3,2,5;5:5,4,1
 VITOR AMARAL CONCEIÇÃO|1:4,5,3;6:7,5,1;8:5,7,2;9:5,5,2;10:5,6,3;11:7,5,2;12:5,5,1;5:7,3,3
 YASMIN BATISTA DE SOUZA|4:2,6,5
-T|2D.S.|Manhã|Língua Portuguesa;Língua Inglesa;Educação Física;História;Geografia;Sociologia;Matemática;Química;Física;Biologia;PDS;C. COMP;LLP;Redes
+T|2D.S.|Manhã|Língua Portuguesa;Língua Inglesa;Educação Física;História;Geografia;Sociologia;Matemática;Química;Física;Biologia;PDS;Carreira e Competências para o Mercado de Trabalho;LLP;Redes
 ANA BEATRIZ DE LIMA TOMAZ|6:1,5,8
 ANA BEATRIZ MOURA A. OLIVEIRA|6:1,4,8;0:6,4,1;9:4,5,5;11:1,3,5;13:5,5,3
 ANNY LUIZA MARQUES DE SOUZA|4:2,3,7;7:2,5,6
@@ -730,7 +730,7 @@ MISAEL MARTINS DE A. JUNIOR|0:3,5,5;4:1,5,6;7:2,5,5;8:6,5,2
 NATAN SANTOS XAVIER|1:4,5,4
 VICTOR DANIEL GARCIA SANCHEZ|6:2,4,5;0:3,5,5;9:4,5,4;11:3,4,3;13:4,2,3;4:1,3,4;7:5,5,4;1:3,3,5;5:2,5,3;8:5,5,3;10:5,5,3;12:6,4,4
 VITOR VINICIUS P. VASCONCELOS|6:3,5,6;9:4,5,5
-T|2D/ADM|Manhã|Língua Portuguesa;Língua Inglesa;Educação Física;História;Geografia;Sociologia;Matemática;Química;Biologia;Introdução à Administração;C. COMP;Matemática Aplicada
+T|2D/ADM|Manhã|Língua Portuguesa;Língua Inglesa;Educação Física;História;Geografia;Sociologia;Matemática;Química;Biologia;Introdução à Administração;Carreira e Competências para o Mercado de Trabalho;Matemática Aplicada
 ALLICIA SILVA BRANDÃO|0:5,6,3;3:5,3,2;4:2,5,3;5:4,4,2;6:2,4,5;10:2,6,5;11:3,5,2
 BEATRIZ PEREIRA PONTES|0:6,3,4;3:5,4,3;5:5,6,2;6:4,4,5;1:4,4,5;2:5,5,3;7:5,5,2
 EMYLE KAMYLI MARIANO DE SOUSA|0:6,3,3;5:6,5,3;6:3,4,5;11:2,4,4;1:3,5,4;7:3,5,4;8:4,5,4
@@ -751,7 +751,7 @@ SERGIO JUNIOR DE ASSIS SILVA|0:3,2,5;3:2,1,5;4:2,4,5;5:2,2,5;6:1,1,5;10:1,3,1;11
 VICTOR PIRES RIBEIRO NAJIMA|0:2,,7;8:5,,3
 VITORIA ALVES DA SILVA|0:4,5,5;5:5,3,6;6:4,3,6;11:2,5,5;1:3,4,6;7:5,3,5;8:5,4,5
 YASMIM SANTOS DA SILVA|6:4,5,5
-T|2C/ADM|Manhã|Língua Portuguesa;Língua Inglesa;Educação Física;História;Geografia;Sociologia;Matemática;Química;Biologia;Introdução à Administração;C. COMP;Matemática Aplicada
+T|2C/ADM|Manhã|Língua Portuguesa;Língua Inglesa;Educação Física;História;Geografia;Sociologia;Matemática;Química;Biologia;Introdução à Administração;Carreira e Competências para o Mercado de Trabalho;Matemática Aplicada
 EMILY VICTÓRIA SILVA OLIVEIRA|0:3,5,4;1:4,4,4;3:3,3,3;4:1,5,3;5:3,3,3;6:4,1,5;7:3,1,1;8:4,2,2;9:2,1,5;10:5,5,3;11:2,4,4
 GIULLIA GONÇALVES SILVA|0:5,5,3;1:5,5,4;4:2,5,6;5:3,5,4;6:4,5,5;7:7,2,4;9:5,5,4;10:3,7,2;11:3,4,1
 GUILHERME HENRIQUE VIEIRA|5:4,5,5
