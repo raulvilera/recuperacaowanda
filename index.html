@@ -798,6 +798,7 @@ function ligarCamposAuto(){
 }
 
 /* --- Guia Priorizado 2026: preenche "Recomposição e Recuperação em Sala" a partir das ações marcadas --- */
+const PRA_ALIAS = {'OEM':'Matemática','OEP':'Língua Portuguesa','Redação e Leitura':'Língua Portuguesa','Redação':'Língua Portuguesa','Língua Inglesa (Aprofundamento)':'Língua Inglesa'};
 const GUIA_NOME = {MAT:'Matemática',LP:'Língua Portuguesa',HIS:'História',GEO:'Geografia',ARTE:'Arte',ING:'Língua Inglesa',EDF:'Educação Física',CIE:'Ciências',BIO:'Biologia',QUI:'Química',FIS:'Física',SOCIO:'Sociologia',FILO:'Filosofia'};
 // Fonte de cada disciplina: Guia Priorizado (MAT, LP…) e, sem guia para a série, habilidades da BNCC relacionadas (BNCC_…)
 const GUIA_FONTES = {'Matemática':['MAT'],'OEM':['MAT'],'Matemática Aplicada':['MAT','BNCC_EFIN'],
@@ -829,7 +830,7 @@ const metodoDe = txt => { const v = String(txt||'').trim().toLowerCase(); for(co
 let GUIAS = null, guiaUltimo = {acao:'', aval:''}, guiaCtx = null;
 async function carregarGuias(){
   if(GUIAS) return GUIAS;
-  const r = await fetch('/guias.json?v=3'); if(!r.ok) throw new Error('guias '+r.status);
+  const r = await fetch('/guias.json?v=4'); if(!r.ok) throw new Error('guias '+r.status);
   return GUIAS = await r.json();
 }
 function serieDaTurma(t){
@@ -844,10 +845,23 @@ const minusc1 = s => s ? s[0].toLowerCase()+s.slice(1) : s;
 
 function textoGuia(ctx){
   const f = lerFolha(), ac = f.acoes||{};
-  const aes = ctx.lista.filter(a=>ctx.sel.has(a.id));
-  const ids = aes.map(a=>a.id), bncc = ctx.tipo==='bncc', termo = bncc ? 'habilidades' : 'AEs';
-  const linhas = [];
-  if(aes.length){
+  const aes = ctx.lista.filter(a=>ctx.sel.has(a.k));
+  const ids = aes.map(a=>a.id || a.h[0] || (a.c||[])[0] || 'item'), bncc = ctx.tipo==='bncc', termo = ctx.tipo==='guia' ? 'AEs' : 'habilidades';
+  const linhas = [], pra = ctx.tipo==='pra';
+  const codDe = a => a.id && /^AE\d/.test(a.id) ? `${a.id}${a.h.length?` (${a.h.join(', ')})`:''}` : (a.id || a.h[0] || '');
+  const aulasTxt = a => { const g={}; (a.au||[]).forEach(([b,n,t])=>{ (g[b] ??= []).push(n ? String(n) : t); }); return Object.keys(g).sort().map(b=>`${b}º bim.: ${g[b].join(', ')}`).join('; '); };
+  if(pra && aes.length){
+    linhas.push(`Plano de Recuperação e Aprofundamento – 2º semestre (SEDUC-SP) – ${ctx.fonte}, ${ctx.serie.rot}:`);
+    aes.forEach(a=>{
+      const cod = codDe(a);
+      linhas.push(`• ${cod ? cod+' – ' : 'Descritor: '}${a.t}`);
+      const at = aulasTxt(a);
+      linhas.push(`   ↳ Conteúdo: ${(a.c||[]).join('; ')}.${at ? ` Aulas para revisão – ${at}.` : ''}`);
+      const objs = [...(a.o||[]), ...(a.d||[])].slice(0,2);
+      if(objs.length) linhas.push(`   ↳ ${a.o?.length ? 'Objetivos' : 'Descritores'}: ${objs.join('; ')}.`);
+      linhas.push(`   ↳ Metodologia: ${metodoDe(objs[0] || a.t)}.`);
+    });
+  } else if(aes.length){
     if(bncc) linhas.push(`Retomada das habilidades relacionadas a ${ctx.comp} (${ctx.fonte} – ${ctx.serie.rot}):`);
     else {
       const bs = [...new Set(aes.flatMap(a=>[...a.b]).filter(b=>ctx.bims.has(b)))].sort().join('');
@@ -870,7 +884,9 @@ function textoGuia(ctx){
   if(ac.rotacao)  est.push(`Rotação por estações / grupos produtivos: uma estação por ${bncc?'habilidade':'aprendizagem'}${ids.length&&!muitas?` (${alvo})`:''}, com atividades em níveis crescentes, grupos formados a partir do mapeamento e mediação do(a) professor(a) nas estações de maior dificuldade.`);
   if(ac.mutirao)  est.push(`Mutirão guiado nas plataformas em sala: realização orientada das tarefas pendentes relacionadas ${muitas?`às ${termo} acima`:(ids.length?'a '+alvo:'às aprendizagens retomadas')}, com acompanhamento das entregas de cada estudante.`);
   if(ac.tutoria)  est.push(`Tutoria entre pares / monitoria: estudantes que já consolidaram ${alvo} apoiam os colegas em recuperação, com roteiro de perguntas e checagem do(a) professor(a).`);
-  if(ac.roteiro)  est.push(`Roteiro de estudos enxuto${conts.length?`: ${juntarE(conts.map(minusc1))}`:''}${mdTxt?` (Material Digital – ${mdTxt})`:''}, com exemplo resolvido, exercícios graduados e autocorreção.`);
+  const aulasTit = [...new Set(aes.flatMap(a=>(a.au||[]).filter(x=>x[1]).map(([b,n,t])=>`${b}º bim. aula ${n} (${t})`)))].slice(0,6);
+  if(ac.roteiro && aulasTit.length) est.push(`Roteiro de estudos com as aulas sugeridas para revisão: ${aulasTit.join('; ')}, com exemplo resolvido, exercícios graduados e autocorreção.`);
+  else if(ac.roteiro)  est.push(`Roteiro de estudos enxuto${conts.length?`: ${juntarE(conts.map(minusc1))}`:''}${mdTxt?` (Material Digital – ${mdTxt})`:''}, com exemplo resolvido, exercícios graduados e autocorreção.`);
   if(ac.refaccao) est.push(`Atividade avaliativa com refacção orientada: devolutiva individual dos erros e nova resolução das questões ${muitas?`das ${termo} acima`:(ids.length?'de '+alvo:'das aprendizagens retomadas')} que ainda não foram consolidadas.`);
   if(ac.outra && f.acao_outra) est.push(`${f.acao_outra.replace(/[.\s]+$/,'')}.`);
   if(!est.length) est.push('Estratégias: marque as ações práticas acima para completar este campo.');
@@ -878,7 +894,10 @@ function textoGuia(ctx){
   if(ctx.serie?.eja) linhas.push('Obs.: EJA – adaptar a sequência ao semestre letivo.');
   const ref = ac.refaccao ? ', com refacção orientada após a devolutiva' : '';
   const aval = aes.length
-    ? (bncc ? `Atividade prática/avaliativa sobre ${juntarE(ids.map(i=>i.startsWith('CG')?'competência geral '+i.slice(2):i))}, com critérios (rubrica) para cada ${ids.every(i=>i.startsWith('CG'))?'competência':'habilidade'}${ref}.`
+    ? (ctx.tipo==='pra' ? (()=>{ const cs=[...new Set(aes.map(a=>a.h[0]||(/^(AE\d|E[FM]\d|EMIF)/.test(a.id||'')?a.id:'')).filter(Boolean))].slice(0,8);
+        return cs.length ? `Atividade com questões sobre ${juntarE(cs)}, a partir dos descritores e conteúdos do Plano de Recuperação e Aprofundamento${ref}.`
+          : `Atividade com situações-problema sobre ${juntarE([...new Set(aes.map(a=>minusc1((a.c||[])[0]||'')).filter(Boolean))].slice(0,4))}, conforme os descritores do Plano de Recuperação e Aprofundamento${ref}.`; })()
+     : bncc ? `Atividade prática/avaliativa sobre ${juntarE(ids.map(i=>i.startsWith('CG')?'competência geral '+i.slice(2):i))}, com critérios (rubrica) para cada ${ids.every(i=>i.startsWith('CG'))?'competência':'habilidade'}${ref}.`
             : `Atividade com questões de ${juntarE(ids)} no formato Prova Paulista/SARESP, a partir dos descritores indicados${ref}.`)
     : (ac.refaccao ? 'Atividade avaliativa com refacção orientada (conteúdo a confirmar).' : '');
   return {acao: linhas.join('\n'), aval};
@@ -886,13 +905,14 @@ function textoGuia(ctx){
 // Coluna "Habilidade / Conteúdo Prioritário": códigos + conteúdos das aprendizagens marcadas.
 // Com Guia, cada estudante recebe as do(s) bimestre(s) em que tirou nota abaixo de 5.
 function habDoAluno(ctx, nome){
-  const aes = ctx.lista.filter(a=>ctx.sel.has(a.id)); if(!aes.length) return '';
-  const cod = a => a.h.length ? a.h[0] : a.id;
-  const resumo = l => { const cs=[...new Set(l.map(cod))], ts=[...new Set(l.map(a=>(a.c||[])[0]).filter(Boolean))].slice(0,2);
-    return cs.join(', ') + (ts.length ? ' – ' + ts.join('; ') : ''); };
+  const aes = ctx.lista.filter(a=>ctx.sel.has(a.k)); if(!aes.length) return '';
+  const cod = a => a.h.length ? a.h[0] : (/^(AE\d|E[FM]\d|EMIF)/.test(a.id||'') ? a.id : '');
+  const resumo = l => { const cs=[...new Set(l.map(cod).filter(Boolean))], ts=[...new Set(l.map(a=>(a.c||[])[0]).filter(Boolean))].slice(0, cs.length?2:3);
+    return cs.join(', ') + (cs.length && ts.length ? ' – ' : '') + ts.join('; '); };
   if(ctx.tipo==='bncc') return resumo(aes);
   const al = recAtual?.alunos?.find(a=>a.nome===nome);
   const fracos = al ? [0,1,2].filter(i=>al.notas?.[i]!=null && al.notas[i]<5).map(i=>String(i+1)) : [];
+  if(ctx.tipo==='pra') fracos.push('4');   // Plano de Recuperação: 3º bim. (se a nota foi baixa) + 4º bim.
   const grupos = {};
   aes.forEach(a=>{ const b=[...a.b].find(x=>fracos.includes(x)); if(b) (grupos[b] ??= []).push(a); });
   const bs = Object.keys(grupos).sort();
@@ -938,17 +958,20 @@ async function montarGuia(){
   let lista = [], tipo = 'guia', fonte = '';
   try{
     const G = await carregarGuias();
-    for(const base of (serie ? GUIA_FONTES[comp] || ['BNCC_PV'] : [])){
+    const pk = serie && `${PRA_ALIAS[comp]||comp}|${serie.n}`;
+    if(pk && G.PRA?.[pk]?.length){ lista = G.PRA[pk]; tipo = 'pra'; fonte = PRA_ALIAS[comp]||comp; }
+    else for(const base of (serie ? GUIA_FONTES[comp] || ['BNCC_PV'] : [])){
       const k = `${base}_${serie.etapa}`, l = G[k]?.[String(serie.n)];
       if(l?.length){ lista = l; tipo = base.startsWith('BNCC_') ? 'bncc' : 'guia'; fonte = tipo==='bncc' ? G[k]._rot : GUIA_NOME[base]; break; }
     }
   }catch(e){ box.innerHTML = `<div class="guia-box">Não foi possível carregar os Guias Priorizados agora.</div>`; return; }
   if($('selTurma')?.value!==turma || $('selComp')?.value!==comp) return;   // trocou enquanto carregava
+  lista = lista.map((a,i)=>Object.assign({}, a, {k: tipo==='pra' ? 'p'+i : a.id}));
   let salvo = fichaAtual?.plano?.sala?.guia;
   if(salvo && (salvo.turma!==turma || salvo.comp!==comp)) salvo = null;
-  const bims = new Set(salvo?.bims?.length ? salvo.bims : ['1','2','3']);
-  const padrao = tipo==='bncc' ? lista.slice(0, lista.length<=5 ? lista.length : 3) : lista.filter(a=>[...a.b].some(b=>bims.has(b)));
-  const sel = new Set(salvo?.aes?.length ? salvo.aes.filter(id=>lista.some(a=>a.id===id)) : padrao.map(a=>a.id));
+  const bims = new Set(salvo?.bims?.length ? salvo.bims : (tipo==='pra' ? ['1','2','3','4'] : ['1','2','3']));
+  const padrao = tipo==='pra' ? lista : tipo==='bncc' ? lista.slice(0, lista.length<=5 ? lista.length : 3) : lista.filter(a=>[...a.b].some(b=>bims.has(b)));
+  const sel = new Set(salvo?.aes?.length ? salvo.aes.filter(id=>lista.some(a=>a.k===id)) : padrao.map(a=>a.k));
   guiaCtx = {turma, comp, serie, lista, bims, sel, tipo, fonte, auto:true};
   if(!ta.value.trim() && fichaAtual?.plano?.sala?.acao) ta.value = fichaAtual.plano.sala.acao;
   // texto já salvo nesta ficha conta como "gerado" se bater com o que o guia produziria
@@ -964,29 +987,36 @@ function desenharGuia(){
       <div class="linha-acoes"><button class="btn peq" id="gPreencher">Preencher com as ações marcadas</button>
       <label class="auto"><input type="checkbox" id="gAuto" ${c.auto?'checked':''}> atualizar ao marcar as ações</label></div></div>`;
   } else {
-    const bncc = c.tipo==='bncc';
+    const bncc = c.tipo==='bncc', pra = c.tipo==='pra';
     const vis = bncc ? c.lista : c.lista.filter(a=>[...a.b].some(b=>c.bims.has(b)));
-    const titulo = bncc ? `Habilidades da BNCC — ${esc(c.comp)}, ${esc(c.serie.rot)}`
+    const titulo = pra ? `Plano de Recuperação e Aprofundamento (SEDUC) — ${esc(c.fonte)}, ${esc(c.serie.rot)}${c.fonte!==c.comp?` <span style="font-weight:400;font-size:13px">(usado para ${esc(c.comp)})</span>`:''}` : bncc ? `Habilidades da BNCC — ${esc(c.comp)}, ${esc(c.serie.rot)}`
       : `Guia Priorizado 2026 — ${esc(c.fonte)}, ${esc(c.serie.rot)}${c.fonte!==c.comp?` <span style="font-weight:400;font-size:13px">(usado para ${esc(c.comp)})</span>`:''}`;
-    const sub = bncc
+    const sub = pra
+      ? `Habilidades, conteúdos e aulas sugeridas para revisão no <b>Plano de Recuperação e Aprofundamento do 2º semestre</b>. Cada item entra no campo com o código, o conteúdo, as aulas, os descritores/objetivos e uma <b>metodologia</b> sugerida, combinados com as ações práticas marcadas.`
+      : bncc
       ? `Não há Guia Priorizado de ${esc(c.comp)} para ${esc(c.serie.rot)}. Abaixo estão habilidades da <b>${esc(c.fonte)}</b> relacionadas à disciplina: marque as que você trabalhou. Cada uma entra no campo com uma <b>metodologia</b> sugerida pelo verbo da habilidade.`
       : `Marque as Aprendizagens Essenciais a retomar. Cada uma entra no campo com o código da BNCC, o <b>descritor</b> (De Olho na Prova Paulista/SARESP) e a <b>metodologia</b> sugerida para ele, combinados com as ações práticas marcadas. Por padrão vêm as do 1º ao 3º bimestre (as notas da recuperação).`;
     box.innerHTML = `<div class="guia-box"><h3>${titulo}</h3>
       <div class="sub">${sub}</div>
-      <div class="bims">${bncc?'':`Bimestres: ${['1','2','3','4'].map(b=>`<label><input type="checkbox" data-gb="${b}" ${c.bims.has(b)?'checked':''}>${b}º</label>`).join('')}`}
+      <div class="bims">${bncc?'':`Bimestres: ${(pra ? [...new Set(c.lista.flatMap(a=>[...a.b]))].sort() : ['1','2','3','4']).map(b=>`<label><input type="checkbox" data-gb="${b}" ${c.bims.has(b)?'checked':''}>${b}º</label>`).join('')}`}
         <span style="margin-left:auto;font-size:12.5px"><a href="#" id="gTodas">marcar todas</a> · <a href="#" id="gNenhuma">desmarcar</a></span></div>
-      <div class="aes">${vis.map(a=>`<label><input type="checkbox" data-ga="${esc(a.id)}" ${c.sel.has(a.id)?'checked':''}>
+      <div class="aes">${pra ? vis.map(a=>{ const cod = /^AE\d/.test(a.id||'') ? a.id+(a.h.length?' · '+a.h.join(', '):'') : (a.id||a.h[0]||'');
+        const au = (a.au||[]).filter(x=>x[1]).map(([b,n,t])=>`${b}º bim. aula ${n} – ${t}`).join('; ');
+        const ob = [...(a.o||[]),...(a.d||[])].slice(0,2).join('; ');
+        return `<label><input type="checkbox" data-ga="${esc(a.k)}" ${c.sel.has(a.k)?'checked':''}>
+        <span>${cod?`<span class="cod">${esc(cod)}</span> `:''}<span class="bb">${esc(fmtBims(a.b))}</span><br>${esc(a.t)}<br><span class="bb">Conteúdo: ${esc((a.c||[]).join('; '))}</span>${au?`<br><span class="bb">Aulas: ${esc(au)}</span>`:''}${ob?`<br><span class="bb">${a.o?.length?'Objetivos':'Descritores'}: ${esc(ob)}</span>`:''}</span></label>`; }).join('')
+      : vis.map(a=>`<label><input type="checkbox" data-ga="${esc(a.k)}" ${c.sel.has(a.k)?'checked':''}>
         <span><span class="cod">${esc(a.h.length||!bncc?a.id:'Competência geral '+a.id.slice(2))}</span> <span class="bb">${bncc?'':esc(a.h.join(', '))+' · '+esc(fmtBims(a.b))}</span><br>${esc(a.t)}${(a.d||[])[0]?`<br><span class="bb">Descritor: ${esc(a.d[0])}</span>`:''}</span></label>`).join('') || '<div style="padding:6px;color:#667">Nenhuma aprendizagem nos bimestres escolhidos.</div>'}</div>
       <div class="linha-acoes"><button class="btn peq" id="gPreencher">Preencher “Recomposição e Recuperação em Sala”</button>
       <label class="auto"><input type="checkbox" id="gAuto" ${c.auto?'checked':''}> atualizar ao marcar as ações</label></div></div>`;
     box.querySelectorAll('[data-gb]').forEach(el=>el.onchange=()=>{
-      const b=el.dataset.gb; if(el.checked){ c.bims.add(b); c.lista.filter(a=>a.b.includes(b)).forEach(a=>c.sel.add(a.id)); }
-      else { c.bims.delete(b); c.lista.filter(a=>![...a.b].some(x=>c.bims.has(x))).forEach(a=>c.sel.delete(a.id)); }
+      const b=el.dataset.gb; if(el.checked){ c.bims.add(b); c.lista.filter(a=>a.b.includes(b)).forEach(a=>c.sel.add(a.k)); }
+      else { c.bims.delete(b); c.lista.filter(a=>![...a.b].some(x=>c.bims.has(x))).forEach(a=>c.sel.delete(a.k)); }
       desenharGuia(); if(c.auto) aplicarGuia(false);
     });
     box.querySelectorAll('[data-ga]').forEach(el=>el.onchange=()=>{ el.checked?c.sel.add(el.dataset.ga):c.sel.delete(el.dataset.ga); if(c.auto) aplicarGuia(false); });
-    $('gTodas').onclick = e=>{ e.preventDefault(); vis.forEach(a=>c.sel.add(a.id)); desenharGuia(); if(c.auto) aplicarGuia(false); };
-    $('gNenhuma').onclick = e=>{ e.preventDefault(); vis.forEach(a=>c.sel.delete(a.id)); desenharGuia(); if(c.auto) aplicarGuia(false); };
+    $('gTodas').onclick = e=>{ e.preventDefault(); vis.forEach(a=>c.sel.add(a.k)); desenharGuia(); if(c.auto) aplicarGuia(false); };
+    $('gNenhuma').onclick = e=>{ e.preventDefault(); vis.forEach(a=>c.sel.delete(a.k)); desenharGuia(); if(c.auto) aplicarGuia(false); };
   }
   $('gPreencher').onclick = ()=>{
     const ta = document.querySelector('#folhaEdit [data-p="plano.sala.acao"]');
