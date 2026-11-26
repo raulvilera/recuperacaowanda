@@ -1,17 +1,18 @@
 // Função da Vercel: entrega horário, turmas e alunos em recuperação
 // somente para usuários autenticados no Supabase da Ficha de Mapeamento.
 const { ESTRUTURA, REC, hashes } = require('./_dados.js');
-const { apelidos, disciplinas = {}, remover = [] } = require('./_ajustes.js');
+const { apelidos, disciplinas = {}, remover = [], adicionar = [] } = require('./_ajustes.js');
 const FREQ = require('./_freq.js')(REC);
 for (const d of ESTRUTURA.docentes) if (apelidos[d.n]) d.a = [...new Set([...d.a, ...apelidos[d.n]])];
 ESTRUTURA.horario = ESTRUTURA.horario.filter(h => !remover.includes(`${h.p}|${h.t}`));
+for (const a of adicionar) { const [p, t, c] = a.split('|'); ESTRUTURA.horario.push({ p, t, c: c.split(';') }); }
 // O horário da manhã não traz a disciplina: as disciplinas dessas aulas foram deduzidas e ficam
 // marcadas como incertas (i), exceto quando o nome já indica a disciplina ou foram confirmadas.
 for (const h of ESTRUTURA.horario) {
   const conf = disciplinas[`${h.p}|${h.t}`];
   if (conf) { h.c = conf.slice(); continue; }
   const manha = (ESTRUTURA.turmas[h.t] || {}).turno === 'Manhã';
-  if (manha && !/ (FIS|BIO|MAT|ED\.F|OM|PRG)$/.test(h.p)) h.i = 1;
+  if (manha && !/ (FIS|BIO|MAT|ED\.F|OM|PRG)$/.test(h.p) && !adicionar.some(a => a.startsWith(`${h.p}|${h.t}|`))) h.i = 1;
 }
 
 const SUPABASE_URL = 'https://msqbguispziyazhmwrzh.supabase.co';

@@ -11,5 +11,11 @@ module.exports = {
   // 'NOME NO HORÁRIO|TURMA' que não valem mais (professor informou que não dá aula na turma)
   remover: [
     'RAUL|1TMA',
+    'RICARDO|9A',        // Ricardo: não tem mais o 9A
+    'RICARDO MAT|1A',    // Ricardo: no 1A só Educação Financeira
+  ],
+  // aulas que faltam no horário: 'NOME NO HORÁRIO|TURMA|Disciplina1;Disciplina2'
+  adicionar: [
+    'RICARDO MAT|1C|Matemática',   // Ricardo: tem Matemática no 1C
   ],
 };
