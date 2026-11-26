@@ -146,9 +146,9 @@
   .chip-d{display:inline-block;border:1px solid #c9d8e6;background:#f3f8fc;border-radius:999px;padding:1px 8px;font-size:12px;margin:2px 3px 2px 0;white-space:nowrap}
   .chip-d b{color:var(--erro)}
   .rel-scroll{max-height:72vh;overflow:auto;border:1px solid var(--linha);border-radius:8px;position:relative}
-  table.mat{border-collapse:separate;border-spacing:0;font-size:13px;min-width:100%}
-  table.mat th,table.mat td{border-right:1px solid #e1e9f1;border-bottom:1px solid #e1e9f1;padding:5px 6px;background:#fff}
-  table.mat thead th{position:sticky;top:0;z-index:2;background:var(--azul-esc);color:#fff;font-size:12px;vertical-align:bottom;text-align:center}
+  table.mat{border-collapse:separate;border-spacing:0;font-size:13px;min-width:100%;border-top:1px solid #8aa3bc;border-left:1px solid #8aa3bc}
+  table.mat th,table.mat td{border-right:1px solid #9fb4c9;border-bottom:1px solid #9fb4c9;padding:5px 6px;background:#fff;color:#1d2b3a}
+  table.mat thead th{position:sticky;top:0;z-index:2;background:var(--azul-esc);color:#fff;font-size:12px;vertical-align:bottom;text-align:center;border-right:1px solid rgba(255,255,255,.45);border-bottom:2px solid #0f3554}
   table.mat th.disc{min-width:64px;max-width:96px;line-height:1.15;overflow-wrap:anywhere;hyphens:auto}
   table.mat.estatica .fx,table.mat.estatica thead th{position:static}
   table.mat.estatica .fx.nome{box-shadow:none}
@@ -156,17 +156,19 @@
   table.mat th.disc small{display:block;font-weight:400;opacity:.85;margin-top:2px}
   table.mat .fx{position:sticky;z-index:1}
   table.mat .fx.n{left:0;width:38px;min-width:38px;text-align:center}
-  table.mat .fx.nome{left:38px;min-width:190px;max-width:230px;text-align:left;box-shadow:2px 0 0 #c9d8e6}
+  table.mat .fx.nome{left:38px;min-width:190px;max-width:230px;text-align:left;box-shadow:2px 0 0 #4f7398}
   table.mat thead .canto{z-index:3}
-  table.mat td.x{text-align:center;font-weight:700;color:var(--erro);font-size:14px}
+  table.mat td.x{text-align:center;font-weight:800;color:#c62828;font-size:15px}
   table.mat td.x sup{font-size:10px;color:var(--alerta)}
   table.mat .sel{outline:2px solid #f0c987;outline-offset:-2px}
   table.mat thead th.sel{background:#c27c0e}
   table.mat td.tot{font-weight:700;text-align:center}
   table.mat td.fr{text-align:center;font-weight:700;color:var(--ok)}
   table.mat td.fr.baixa{color:var(--erro)}
-  table.mat tbody tr:nth-child(even) td{background:#f7fafd}
-  table.mat tbody tr:hover td{background:#eef5fb}
+  table.mat tbody tr:nth-child(even) td{background:#e9f0f8}
+  table.mat tbody tr:hover td{background:#fff4d6}
+  table.mat tbody tr:nth-child(5n) td{border-bottom:2px solid #7f98b2}
+  table.mat td.tot{border-left:2px solid #7f98b2}
   table.rel{width:100%;border-collapse:collapse;font-size:13px}
   table.rel th{background:var(--azul-esc);color:#fff;text-align:left;padding:5px 6px;font-size:12.5px}
   table.rel td{border-bottom:1px solid #dde6ef;padding:5px 6px;vertical-align:top}
