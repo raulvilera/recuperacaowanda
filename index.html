@@ -606,7 +606,7 @@ $('bEntrar').onclick = async ()=>{
   const email=$('lEmail').value.trim().toLowerCase(), senha=$('lSenha').value;
   if(!email||!senha) return msg('loginMsg','Informe e-mail e senha.','erro');
   const { error } = await sb.auth.signInWithPassword({email, password:senha});
-  if(error) msg('loginMsg', error.message.includes('confirm') ? 'Confirme seu e-mail pelo link enviado antes de entrar.' : 'E-mail ou senha incorretos.','erro');
+  if(error) msg('loginMsg', error.message.includes('confirm') ? 'Confirme seu e-mail pelo link enviado antes de entrar.' : 'E-mail ou senha incorretos. <b>Primeiro acesso?</b> Digite seu e-mail institucional, escolha uma senha (mínimo 6 caracteres) e clique em <b>Criar conta</b>.','erro');
 };
 $('bCriar').onclick = async ()=>{
   const email=$('lEmail').value.trim().toLowerCase(), senha=$('lSenha').value;
