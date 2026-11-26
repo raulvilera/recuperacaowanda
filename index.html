@@ -751,7 +751,16 @@ const minhasTurmas = () => [...new Set(minhasAulas().map(h=>h.turma))].sort(porT
 function porTurma(a,b){ const ta=ORDEM_TURNO[turnoDe(a)]||9, tb=ORDEM_TURNO[turnoDe(b)]||9; return ta-tb || sortBR(a,b); }
 const turnoDe = t => EST?.turmas[t]?.turno || horario.find(h=>h.turma===t)?.turno || '';
 const rotTurma = t => { const tn = turnoDe(t); return tn ? `${t} – ${tn}` : t; };
-const discConfirmadas = (lista = perfil?.nomes_horario) => Object.fromEntries((lista||[]).filter(x=>x.startsWith('=')).map(x=>{ const [t,c]=x.slice(1).split('|'); return [t,(c||'').split(';').filter(Boolean)]; }));
+const DISC_CARREIRA = 'Carreira e Competências para o Mercado de Trabalho';
+function discConfirmadas(lista = perfil?.nomes_horario){
+  return Object.fromEntries((lista||[]).filter(x=>x.startsWith('=')).map(x=>{
+    const [t,c]=x.slice(1).split('|');
+    let comps=(c||'').split(';').filter(Boolean);
+    // Migra confirmações antigas do perfil para o nome completo da disciplina.
+    if(['2C/ADM','2D/ADM','2D.S.'].includes(t)) comps=comps.map(v=>v==='C. COMP'||v==='C.COMP'?DISC_CARREIRA:v);
+    return [t,comps];
+  }));
+}
 function compsDoHorario(turma, nomes){ return [...new Set(horario.filter(h=>nomes.includes(h.professor) && h.turma===turma && h.componente).map(h=>h.componente))].sort(sortBR); }
 function compsDaTurma(turma){ const conf = discConfirmadas()[turma]; return conf ? conf.slice().sort(sortBR) : compsDoHorario(turma, perfil?.nomes_horario||[]); }
 function turmaIncerta(turma){ return !discConfirmadas()[turma] && minhasAulas().some(h=>h.turma===turma && h.incerto); }
