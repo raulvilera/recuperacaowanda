@@ -829,7 +829,7 @@ const metodoDe = txt => { const v = String(txt||'').trim().toLowerCase(); for(co
 let GUIAS = null, guiaUltimo = {acao:'', aval:''}, guiaCtx = null;
 async function carregarGuias(){
   if(GUIAS) return GUIAS;
-  const r = await fetch('/guias.json?v=2'); if(!r.ok) throw new Error('guias '+r.status);
+  const r = await fetch('/guias.json?v=3'); if(!r.ok) throw new Error('guias '+r.status);
   return GUIAS = await r.json();
 }
 function serieDaTurma(t){
@@ -883,6 +883,35 @@ function textoGuia(ctx){
     : (ac.refaccao ? 'Atividade avaliativa com refacção orientada (conteúdo a confirmar).' : '');
   return {acao: linhas.join('\n'), aval};
 }
+// Coluna "Habilidade / Conteúdo Prioritário": códigos + conteúdos das aprendizagens marcadas.
+// Com Guia, cada estudante recebe as do(s) bimestre(s) em que tirou nota abaixo de 5.
+function habDoAluno(ctx, nome){
+  const aes = ctx.lista.filter(a=>ctx.sel.has(a.id)); if(!aes.length) return '';
+  const cod = a => a.h.length ? a.h[0] : a.id;
+  const resumo = l => { const cs=[...new Set(l.map(cod))], ts=[...new Set(l.map(a=>(a.c||[])[0]).filter(Boolean))].slice(0,2);
+    return cs.join(', ') + (ts.length ? ' – ' + ts.join('; ') : ''); };
+  if(ctx.tipo==='bncc') return resumo(aes);
+  const al = recAtual?.alunos?.find(a=>a.nome===nome);
+  const fracos = al ? [0,1,2].filter(i=>al.notas?.[i]!=null && al.notas[i]<5).map(i=>String(i+1)) : [];
+  const grupos = {};
+  aes.forEach(a=>{ const b=[...a.b].find(x=>fracos.includes(x)); if(b) (grupos[b] ??= []).push(a); });
+  const bs = Object.keys(grupos).sort();
+  if(!bs.length) return resumo(aes);
+  return bs.map(b=>`${b}º bim.: ${resumo(grupos[b])}`).join(' | ');
+}
+function preencherHabilidades(forcar){
+  if(!guiaCtx) return;
+  guiaUltimo.hab ??= {};
+  document.querySelectorAll('#folhaEdit [data-p$=".habilidade"]').forEach(el=>{
+    const i = el.dataset.p.split('.')[1];
+    const nome = document.querySelector(`#folhaEdit [data-p="estudantes.${i}.nome"]`)?.value.trim();
+    if(!nome) return;
+    const novo = habDoAluno(guiaCtx, nome); if(!novo) return;
+    const v = el.value.trim();
+    if(forcar || !v || v===guiaUltimo.hab[nome]){ el.value = novo; el.title = novo; if(fichaAtual?.estudantes?.[i]) fichaAtual.estudantes[i].habilidade = novo; }
+    guiaUltimo.hab[nome] = novo;
+  });
+}
 function aplicarGuia(forcar){
   if(!guiaCtx) return;
   const ta = document.querySelector('#folhaEdit [data-p="plano.sala.acao"]'), tv = document.querySelector('#folhaEdit [data-p="plano.sala.avaliacao"]');
@@ -891,9 +920,10 @@ function aplicarGuia(forcar){
   const livre = v => !v.trim() || v.trim()===guiaUltimo.acao.trim();
   if(forcar || livre(ta.value)){ ta.value = novo.acao; }
   if(tv && (forcar || !tv.value.trim() || tv.value.trim()===guiaUltimo.aval.trim())) tv.value = novo.aval;
-  guiaUltimo = novo;
+  novo.hab = guiaUltimo.hab; guiaUltimo = novo;
   [ta,tv].forEach(el=>{ if(el){ el.style.height='auto'; el.style.height=Math.max(72, el.scrollHeight+4)+'px'; } });
   fichaAtual.plano.sala = Object.assign(fichaAtual.plano.sala||{}, {acao: ta.value, avaliacao: tv?tv.value:'', guia:{turma:guiaCtx.turma, comp:guiaCtx.comp, aes:[...guiaCtx.sel], bims:[...guiaCtx.bims]}});
+  preencherHabilidades(forcar);
 }
 function ligarAcoesGuia(){
   document.querySelectorAll('#folhaEdit [data-p^="acoes."], #folhaEdit [data-p="acao_outra"]').forEach(el=>
@@ -922,9 +952,9 @@ async function montarGuia(){
   guiaCtx = {turma, comp, serie, lista, bims, sel, tipo, fonte, auto:true};
   if(!ta.value.trim() && fichaAtual?.plano?.sala?.acao) ta.value = fichaAtual.plano.sala.acao;
   // texto já salvo nesta ficha conta como "gerado" se bater com o que o guia produziria
-  const atual = textoGuia(guiaCtx); if(ta.value.trim()===atual.acao.trim()) guiaUltimo = atual;
+  const atual = textoGuia(guiaCtx); if(ta.value.trim()===atual.acao.trim()) { atual.hab = guiaUltimo.hab; guiaUltimo = atual; }
   desenharGuia();
-  if(!ta.value.trim()) aplicarGuia(false);
+  if(!ta.value.trim()) aplicarGuia(false); else preencherHabilidades(false);
 }
 function desenharGuia(){
   const box = $('guiaBox'), c = guiaCtx; if(!c) return;
@@ -1309,7 +1339,7 @@ function abrirEditor(f){
     fichaAtual.ano = d.getFullYear();
     const ts = minhasTurmas(); if(ts.length===1){ fichaAtual.turma = ts[0]; const cs=compsDaTurma(ts[0]); if(cs.length===1 && !turmaIncerta(ts[0])) fichaAtual.componente=cs[0]; }
   }
-  recAtual = null; $('recBox').innerHTML = ''; $('guiaBox').innerHTML = ''; guiaUltimo = {acao:'', aval:''};
+  recAtual = null; $('recBox').innerHTML = ''; $('guiaBox').innerHTML = ''; guiaUltimo = {acao:'', aval:'', hab:{}};
   const bloqueada = fichaAtual.status==='vistada' && papel!=='desenvolvedor';
   $('painelMinhas').classList.add('hidden'); $('painelRelatorio').classList.add('hidden'); $('painelEditor').classList.remove('hidden');
   $('folhaEdit').innerHTML = folhaHTML(fichaAtual, !bloqueada);
