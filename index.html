@@ -798,8 +798,34 @@ function ligarCamposAuto(){
 }
 
 /* --- Guia Priorizado 2026: preenche "Recomposição e Recuperação em Sala" a partir das ações marcadas --- */
-const GUIA_COMP = {'Matemática':'MAT','Língua Portuguesa':'LP','História':'HIS','Geografia':'GEO','Arte':'ARTE','Língua Inglesa':'ING',
-  'Educação Física':'EDF','Ciências':'CIE','Biologia':'BIO','Química':'QUI','Física':'FIS','Sociologia':'SOCIO','Filosofia':'FILO'};
+const GUIA_NOME = {MAT:'Matemática',LP:'Língua Portuguesa',HIS:'História',GEO:'Geografia',ARTE:'Arte',ING:'Língua Inglesa',EDF:'Educação Física',CIE:'Ciências',BIO:'Biologia',QUI:'Química',FIS:'Física',SOCIO:'Sociologia',FILO:'Filosofia'};
+// Fonte de cada disciplina: Guia Priorizado (MAT, LP…) e, sem guia para a série, habilidades da BNCC relacionadas (BNCC_…)
+const GUIA_FONTES = {'Matemática':['MAT'],'OEM':['MAT'],'Matemática Aplicada':['MAT','BNCC_EFIN'],
+  'Língua Portuguesa':['LP'],'OEP':['LP'],'Redação e Leitura':['LP'],'Redação':['LP'],'LLP':['LP'],
+  'Língua Inglesa':['ING'],'Língua Inglesa (Aprofundamento)':['ING'],'História':['HIS','BNCC_ATUAL'],
+  'Geografia':['GEO','BNCC_GEO'],'Aprofundamento em Geografia':['GEO','BNCC_GEO'],
+  'Arte':['ARTE','BNCC_ARTE'],'Arte e Mídias Digitais':['BNCC_ARTEDIG'],'Educação Física':['EDF'],'Ciências':['CIE'],
+  'Biologia':['BIO','BNCC_BIO'],'Aprofundamento em Biologia':['BIO','BNCC_BIO'],'Química':['QUI','BNCC_QUI'],'Aprofundamento em Química':['QUI','BNCC_QUI'],
+  'Física':['FIS','BNCC_FIS'],'Sociologia':['SOCIO','BNCC_SOCIO'],'Aprofundamento em Sociologia':['SOCIO','BNCC_SOCIO'],
+  'Filosofia':['FILO','BNCC_FILO'],'Aprofundamento em Filosofia':['FILO','BNCC_FILO'],'Atualidades':['BNCC_ATUAL'],
+  'Tecnologia':['BNCC_TEC','BNCC_PROG'],'Programação':['BNCC_PROG','BNCC_TEC'],'C. COMP':['BNCC_PROG'],'PDS':['BNCC_PROG'],'Redes':['BNCC_REDES'],
+  'Educação Financeira':['BNCC_EFIN'],'Gestão Financeira':['BNCC_EFIN'],'Projeto de Vida':['BNCC_PV'],
+  'Empreendedorismo':['BNCC_EMPR'],'C. EMPR':['BNCC_EMPR'],'Inovação':['BNCC_EMPR'],'Introdução à Administração':['BNCC_EMPR'],
+  'Marketing':['BNCC_EMPR'],'Gestão de Operações':['BNCC_EMPR'],'PROJ M':['BNCC_EMPR'],'Oratória e Liderança':['BNCC_ORAT']};
+// Metodologia sugerida a partir do verbo do descritor (De Olho na Prova Paulista/SARESP) ou da habilidade
+const METODOS = [
+  [/^(resolver|calcular|efetuar|determinar|estimar|elaborar problemas)/, 'resolução de problemas em etapas (compreender, planejar, resolver e conferir), partindo de um exemplo resolvido para problemas graduados'],
+  [/^(programar|automatizar|criar soluç|construir soluç|explorar e construir|desenvolver projetos com robótica|elaborar algoritm|criar algoritm|utilizar algoritm|descrever com precis)/, 'programação em pares: decomposição do problema em passos, versão desplugada e depois em linguagem de programação, com teste e depuração'],
+  [/^(identificar|reconhecer|localizar|associar|nomear|perceber)/, 'exemplos e contraexemplos comentados, seguidos de itens de múltipla escolha com discussão das alternativas'],
+  [/^(comparar|ordenar|classificar|diferenciar|distinguir|agrupar|organizar)/, 'quadro comparativo / organizador gráfico e atividade de classificação em grupos'],
+  [/^(analisar|interpretar|inferir|avaliar|examinar|investigar|ler|compreender o sentido)/, 'leitura guiada com perguntas de compreensão e inferência, análise de casos, textos ou fontes em duplas'],
+  [/^(explicar|relacionar|compreender|entender|descrever|representar|explorar)/, 'modelagem com esquemas e mapas conceituais, seguida de explicação oral entre pares'],
+  [/^(produzir|criar|construir|elaborar|escrever|planejar|desenvolver|publicar|documentar)/, 'produção orientada com modelo, lista de verificação (checklist) e reescrita'],
+  [/^(discutir|debater|argumentar|participar|posicionar|dialogar|expor|apresentar|demonstrar empatia)/, 'debate regrado ou roda de conversa com registro de argumentos e síntese coletiva'],
+  [/^(experimentar|praticar|vivenciar|fruir|executar|realizar)/, 'vivência prática em grupos com roteiro de observação e reflexão ao final'],
+  [/^(valorizar|conhecer-se|exercitar|agir|cuidar)/, 'dinâmicas de autoconhecimento e cooperação, com registro individual de metas e combinados'],
+];
+const metodoDe = txt => { const v = String(txt||'').trim().toLowerCase(); for(const [re,m] of METODOS) if(re.test(v)) return m; return 'atividades graduadas com exemplo resolvido e correção comentada'; };
 let GUIAS = null, guiaUltimo = {acao:'', aval:''}, guiaCtx = null;
 async function carregarGuias(){
   if(GUIAS) return GUIAS;
@@ -819,32 +845,41 @@ const minusc1 = s => s ? s[0].toLowerCase()+s.slice(1) : s;
 function textoGuia(ctx){
   const f = lerFolha(), ac = f.acoes||{};
   const aes = ctx.lista.filter(a=>ctx.sel.has(a.id));
-  const ids = aes.map(a=>a.id);
+  const ids = aes.map(a=>a.id), bncc = ctx.tipo==='bncc', termo = bncc ? 'habilidades' : 'AEs';
   const linhas = [];
   if(aes.length){
-    const bs = [...new Set(aes.flatMap(a=>[...a.b]).filter(b=>ctx.bims.has(b)))].sort().join('');
-    linhas.push(`Retomada das Aprendizagens Essenciais do Guia Priorizado 2026 (${ctx.comp} – ${ctx.serie.rot}, ${fmtBims(bs)}):`);
-    aes.forEach(a=> linhas.push(`• ${a.id}${a.h.length?` (${a.h.join(', ')})`:''} – ${a.t}`));
+    if(bncc) linhas.push(`Retomada das habilidades relacionadas a ${ctx.comp} (${ctx.fonte} – ${ctx.serie.rot}):`);
+    else {
+      const bs = [...new Set(aes.flatMap(a=>[...a.b]).filter(b=>ctx.bims.has(b)))].sort().join('');
+      linhas.push(`Retomada das Aprendizagens Essenciais do Guia Priorizado 2026 (${ctx.fonte} – ${ctx.serie.rot}, ${fmtBims(bs)}):`);
+    }
+    aes.forEach(a=>{
+      linhas.push(bncc ? `• ${a.h.length?a.id:'Competência geral '+a.id.slice(2)} – ${a.t}` : `• ${a.id}${a.h.length?` (${a.h.join(', ')})`:''} – ${a.t}`);
+      const d = (a.d||[])[0];
+      linhas.push(d ? `   ↳ Descritor: ${d}. Metodologia: ${metodoDe(d)}.` : `   ↳ Metodologia: ${metodoDe(a.t)}.`);
+    });
   } else {
-    linhas.push(ctx.lista.length ? 'Aprendizagens Essenciais: selecione no quadro do Guia Priorizado.' : `Aprendizagens Essenciais / habilidades: A confirmar (não há Guia Priorizado de ${ctx.comp} para ${ctx.serie?ctx.serie.rot:'esta turma'}).`);
+    linhas.push(ctx.lista.length ? `Selecione no quadro abaixo da ficha as ${bncc?'habilidades da BNCC':'Aprendizagens Essenciais'} a retomar.` : `Aprendizagens Essenciais / habilidades: A confirmar (não há Guia Priorizado nem habilidades da BNCC cadastradas para ${ctx.comp} – ${ctx.serie?ctx.serie.rot:'esta turma'}).`);
   }
   const conts = [...new Set(aes.flatMap(a=>a.c||[]))].slice(0,4);
   const mds = {}; aes.forEach(a=>(a.md||[]).forEach(m=>{ const [b,resto]=m.split(': aulas '); (mds[b] ??= new Set()); resto.split(', ').forEach(n=>mds[b].add(+n)); }));
   const mdTxt = Object.keys(mds).sort().map(b=>`${b} aulas ${faixas([...mds[b]])}`).join('; ');
   const muitas = ids.length>3;
-  const alvo = !ids.length ? 'cada aprendizagem' : (ids.length>3 ? 'as AEs acima' : juntarE(ids));
+  const alvo = !ids.length ? 'cada aprendizagem' : (muitas ? `as ${termo} acima` : juntarE(ids));
   const est = [];
-  if(ac.rotacao)  est.push(`Rotação por estações / grupos produtivos: uma estação por aprendizagem${ids.length&&ids.length<=3?` (${alvo})`:''}, com situações-problema em níveis crescentes, grupos formados a partir do mapeamento e mediação do(a) professor(a) nas estações de maior dificuldade.`);
-  if(ac.mutirao)  est.push(`Mutirão guiado nas plataformas em sala: realização orientada das tarefas pendentes relacionadas ${muitas?'às AEs acima':(ids.length?'a '+alvo:'às aprendizagens retomadas')}, com acompanhamento das entregas de cada estudante.`);
+  if(ac.rotacao)  est.push(`Rotação por estações / grupos produtivos: uma estação por ${bncc?'habilidade':'aprendizagem'}${ids.length&&!muitas?` (${alvo})`:''}, com atividades em níveis crescentes, grupos formados a partir do mapeamento e mediação do(a) professor(a) nas estações de maior dificuldade.`);
+  if(ac.mutirao)  est.push(`Mutirão guiado nas plataformas em sala: realização orientada das tarefas pendentes relacionadas ${muitas?`às ${termo} acima`:(ids.length?'a '+alvo:'às aprendizagens retomadas')}, com acompanhamento das entregas de cada estudante.`);
   if(ac.tutoria)  est.push(`Tutoria entre pares / monitoria: estudantes que já consolidaram ${alvo} apoiam os colegas em recuperação, com roteiro de perguntas e checagem do(a) professor(a).`);
   if(ac.roteiro)  est.push(`Roteiro de estudos enxuto${conts.length?`: ${juntarE(conts.map(minusc1))}`:''}${mdTxt?` (Material Digital – ${mdTxt})`:''}, com exemplo resolvido, exercícios graduados e autocorreção.`);
-  if(ac.refaccao) est.push(`Atividade avaliativa com refacção orientada: devolutiva individual dos erros e nova resolução das questões ${muitas?'das AEs acima':(ids.length?'de '+alvo:'das aprendizagens retomadas')} que ainda não foram consolidadas.`);
+  if(ac.refaccao) est.push(`Atividade avaliativa com refacção orientada: devolutiva individual dos erros e nova resolução das questões ${muitas?`das ${termo} acima`:(ids.length?'de '+alvo:'das aprendizagens retomadas')} que ainda não foram consolidadas.`);
   if(ac.outra && f.acao_outra) est.push(`${f.acao_outra.replace(/[.\s]+$/,'')}.`);
   if(!est.length) est.push('Estratégias: marque as ações práticas acima para completar este campo.');
   linhas.push(...est.map(e=>'• '+e));
   if(ctx.serie?.eja) linhas.push('Obs.: EJA – adaptar a sequência ao semestre letivo.');
+  const ref = ac.refaccao ? ', com refacção orientada após a devolutiva' : '';
   const aval = aes.length
-    ? `Atividade com questões de ${juntarE(ids)} no formato Prova Paulista/SARESP${ac.refaccao?', com refacção orientada após a devolutiva':''}.`
+    ? (bncc ? `Atividade prática/avaliativa sobre ${juntarE(ids.map(i=>i.startsWith('CG')?'competência geral '+i.slice(2):i))}, com critérios (rubrica) para cada ${ids.every(i=>i.startsWith('CG'))?'competência':'habilidade'}${ref}.`
+            : `Atividade com questões de ${juntarE(ids)} no formato Prova Paulista/SARESP, a partir dos descritores indicados${ref}.`)
     : (ac.refaccao ? 'Atividade avaliativa com refacção orientada (conteúdo a confirmar).' : '');
   return {acao: linhas.join('\n'), aval};
 }
@@ -869,18 +904,22 @@ async function montarGuia(){
   const ta = document.querySelector('#folhaEdit [data-p="plano.sala.acao"]');
   const turma = $('selTurma')?.value, comp = $('selComp')?.value;
   if(!ta || !turma || !comp){ box.innerHTML=''; guiaCtx=null; return; }
-  const serie = serieDaTurma(turma), base = GUIA_COMP[comp];
-  let lista = [];
+  const serie = serieDaTurma(turma);
+  let lista = [], tipo = 'guia', fonte = '';
   try{
     const G = await carregarGuias();
-    if(serie && base) lista = G[`${base}_${serie.etapa}`]?.[String(serie.n)] || [];
+    for(const base of (serie ? GUIA_FONTES[comp] || ['BNCC_PV'] : [])){
+      const k = `${base}_${serie.etapa}`, l = G[k]?.[String(serie.n)];
+      if(l?.length){ lista = l; tipo = base.startsWith('BNCC_') ? 'bncc' : 'guia'; fonte = tipo==='bncc' ? G[k]._rot : GUIA_NOME[base]; break; }
+    }
   }catch(e){ box.innerHTML = `<div class="guia-box">Não foi possível carregar os Guias Priorizados agora.</div>`; return; }
   if($('selTurma')?.value!==turma || $('selComp')?.value!==comp) return;   // trocou enquanto carregava
   let salvo = fichaAtual?.plano?.sala?.guia;
   if(salvo && (salvo.turma!==turma || salvo.comp!==comp)) salvo = null;
   const bims = new Set(salvo?.bims?.length ? salvo.bims : ['1','2','3']);
-  const sel = new Set(salvo?.aes?.length ? salvo.aes.filter(id=>lista.some(a=>a.id===id)) : lista.filter(a=>[...a.b].some(b=>bims.has(b))).map(a=>a.id));
-  guiaCtx = {turma, comp, serie, lista, bims, sel, auto:true};
+  const padrao = tipo==='bncc' ? lista.slice(0, lista.length<=5 ? lista.length : 3) : lista.filter(a=>[...a.b].some(b=>bims.has(b)));
+  const sel = new Set(salvo?.aes?.length ? salvo.aes.filter(id=>lista.some(a=>a.id===id)) : padrao.map(a=>a.id));
+  guiaCtx = {turma, comp, serie, lista, bims, sel, tipo, fonte, auto:true};
   if(!ta.value.trim() && fichaAtual?.plano?.sala?.acao) ta.value = fichaAtual.plano.sala.acao;
   // texto já salvo nesta ficha conta como "gerado" se bater com o que o guia produziria
   const atual = textoGuia(guiaCtx); if(ta.value.trim()===atual.acao.trim()) guiaUltimo = atual;
@@ -891,17 +930,23 @@ function desenharGuia(){
   const box = $('guiaBox'), c = guiaCtx; if(!c) return;
   if(!c.lista.length){
     box.innerHTML = `<div class="guia-box"><h3>Guia Priorizado 2026</h3>
-      <div class="sub">Não há Guia Priorizado de <b>${esc(c.comp)}</b> para ${esc(c.serie?c.serie.rot:c.turma)} na pasta de Guias. O campo “Recomposição e Recuperação em Sala” é montado só com as ações marcadas e as aprendizagens ficam como <b>A confirmar</b>.</div>
+      <div class="sub">Não há Guia Priorizado nem habilidades da BNCC cadastradas para <b>${esc(c.comp)}</b> – ${esc(c.serie?c.serie.rot:c.turma)}. O campo é montado só com as ações marcadas e as aprendizagens ficam como <b>A confirmar</b>.</div>
       <div class="linha-acoes"><button class="btn peq" id="gPreencher">Preencher com as ações marcadas</button>
       <label class="auto"><input type="checkbox" id="gAuto" ${c.auto?'checked':''}> atualizar ao marcar as ações</label></div></div>`;
   } else {
-    const vis = c.lista.filter(a=>[...a.b].some(b=>c.bims.has(b)));
-    box.innerHTML = `<div class="guia-box"><h3>Guia Priorizado 2026 — ${esc(c.comp)}, ${esc(c.serie.rot)}</h3>
-      <div class="sub">Marque as Aprendizagens Essenciais a retomar. O campo “Recomposição e Recuperação em Sala” combina essas aprendizagens com as <b>ações práticas</b> marcadas na ficha. Por padrão vêm as do 1º ao 3º bimestre (as notas da recuperação).</div>
-      <div class="bims">Bimestres: ${['1','2','3','4'].map(b=>`<label><input type="checkbox" data-gb="${b}" ${c.bims.has(b)?'checked':''}>${b}º</label>`).join('')}
+    const bncc = c.tipo==='bncc';
+    const vis = bncc ? c.lista : c.lista.filter(a=>[...a.b].some(b=>c.bims.has(b)));
+    const titulo = bncc ? `Habilidades da BNCC — ${esc(c.comp)}, ${esc(c.serie.rot)}`
+      : `Guia Priorizado 2026 — ${esc(c.fonte)}, ${esc(c.serie.rot)}${c.fonte!==c.comp?` <span style="font-weight:400;font-size:13px">(usado para ${esc(c.comp)})</span>`:''}`;
+    const sub = bncc
+      ? `Não há Guia Priorizado de ${esc(c.comp)} para ${esc(c.serie.rot)}. Abaixo estão habilidades da <b>${esc(c.fonte)}</b> relacionadas à disciplina: marque as que você trabalhou. Cada uma entra no campo com uma <b>metodologia</b> sugerida pelo verbo da habilidade.`
+      : `Marque as Aprendizagens Essenciais a retomar. Cada uma entra no campo com o código da BNCC, o <b>descritor</b> (De Olho na Prova Paulista/SARESP) e a <b>metodologia</b> sugerida para ele, combinados com as ações práticas marcadas. Por padrão vêm as do 1º ao 3º bimestre (as notas da recuperação).`;
+    box.innerHTML = `<div class="guia-box"><h3>${titulo}</h3>
+      <div class="sub">${sub}</div>
+      <div class="bims">${bncc?'':`Bimestres: ${['1','2','3','4'].map(b=>`<label><input type="checkbox" data-gb="${b}" ${c.bims.has(b)?'checked':''}>${b}º</label>`).join('')}`}
         <span style="margin-left:auto;font-size:12.5px"><a href="#" id="gTodas">marcar todas</a> · <a href="#" id="gNenhuma">desmarcar</a></span></div>
       <div class="aes">${vis.map(a=>`<label><input type="checkbox" data-ga="${esc(a.id)}" ${c.sel.has(a.id)?'checked':''}>
-        <span><span class="cod">${esc(a.id)}</span> <span class="bb">${esc(a.h.join(', '))} · ${esc(fmtBims(a.b))}</span><br>${esc(a.t)}</span></label>`).join('') || '<div style="padding:6px;color:#667">Nenhuma aprendizagem nos bimestres escolhidos.</div>'}</div>
+        <span><span class="cod">${esc(a.h.length||!bncc?a.id:'Competência geral '+a.id.slice(2))}</span> <span class="bb">${bncc?'':esc(a.h.join(', '))+' · '+esc(fmtBims(a.b))}</span><br>${esc(a.t)}${(a.d||[])[0]?`<br><span class="bb">Descritor: ${esc(a.d[0])}</span>`:''}</span></label>`).join('') || '<div style="padding:6px;color:#667">Nenhuma aprendizagem nos bimestres escolhidos.</div>'}</div>
       <div class="linha-acoes"><button class="btn peq" id="gPreencher">Preencher “Recomposição e Recuperação em Sala”</button>
       <label class="auto"><input type="checkbox" id="gAuto" ${c.auto?'checked':''}> atualizar ao marcar as ações</label></div></div>`;
     box.querySelectorAll('[data-gb]').forEach(el=>el.onchange=()=>{
