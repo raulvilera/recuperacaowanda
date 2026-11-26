@@ -7,9 +7,9 @@ module.exports = {
   // 'NOME NO HORÁRIO|TURMA' -> disciplinas confirmadas pelo(a) professor(a)
   disciplinas: {
     'RAUL|2D.S.': ['Biologia'],
-    'SANDRA|2C/ADM': ['Carreira e Competências para o Mercado de Trabalho'],
-    'SANDRA|2D/ADM': ['Carreira e Competências para o Mercado de Trabalho'],
-    'SANDRA|2D.S.': ['Carreira e Competências para o Mercado de Trabalho'],
+    'ERIKA|2C/ADM': ['Carreira e Competências para o Mercado de Trabalho'],
+    'ERIKA|2D/ADM': ['Carreira e Competências para o Mercado de Trabalho'],
+    'ERIKA|2D.S.': ['Carreira e Competências para o Mercado de Trabalho'],
   },
   // 'NOME NO HORÁRIO|TURMA' que não valem mais (professor informou que não dá aula na turma)
   remover: [
