@@ -4,7 +4,9 @@ const JO = require('javascript-obfuscator');
 const OUT = path.join(__dirname, 'public');
 fs.rmSync(OUT, { recursive: true, force: true }); fs.mkdirSync(OUT);
 
-let html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+const BUILD = (process.env.VERCEL_GIT_COMMIT_SHA || String(Date.now())).slice(0, 12);
+let html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8').replace("'__BUILD__'", JSON.stringify(BUILD));
+fs.writeFileSync(path.join(OUT, 'version.json'), JSON.stringify({ v: BUILD }));
 html = html.replace(/<script>([\s\S]*?)<\/script>/g, (_, js) => {
   const r = JO.obfuscate(js, {
     compact: true, target: 'browser', renameGlobals: false,

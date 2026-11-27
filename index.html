@@ -295,6 +295,7 @@
     <button class="btn sec peq" id="bSair">Sair</button>
   </header>
   <main>
+    <div id="bannerVersao" class="banner-sim hidden" style="background:#e8f4ff;border-color:#8cc1ef;color:#0b4a7a"><b>Há uma versão nova do site.</b> <span id="bvTxt">Atualize para usar o preenchimento mais recente.</span> <button class="btn peq" id="bvBtn">Atualizar agora</button></div>
     <div id="bannerSim" class="banner-sim hidden"></div>
     <div id="appMsg"></div>
 
@@ -807,6 +808,25 @@ function ligarCamposAuto(){
   ligarAcoesGuia();
   montarGuia();
 }
+
+/* --- Aviso de versão nova: evita fichas montadas com uma versão antiga do site aberta há muito tempo --- */
+const BUILD = '__BUILD__';
+async function checarVersao(){
+  if(BUILD.startsWith('__')) return;
+  try{
+    const r = await fetch('/version.json?t='+Date.now(), {cache:'no-store'}); if(!r.ok) return;
+    const {v} = await r.json(); if(!v || v===BUILD) return;
+    const editando = !$('painelEditor')?.classList.contains('hidden');
+    let tentou=''; try{ tentou = sessionStorage.getItem('ficha_reload_v')||''; }catch(e){}
+    if(!editando && tentou!==v){ try{ sessionStorage.setItem('ficha_reload_v', v); }catch(e){} location.reload(); return; }
+    $('bannerVersao').classList.remove('hidden');
+    $('bvTxt').textContent = 'Salve o rascunho desta ficha e clique em “Atualizar agora”.';
+  }catch(e){}
+}
+document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='visible') checarVersao(); });
+setInterval(checarVersao, 5*60*1000);
+setTimeout(checarVersao, 3000);
+document.addEventListener('click', e=>{ if(e.target?.id==='bvBtn') location.reload(); });
 
 /* --- Guia Priorizado 2026: preenche "Recomposição e Recuperação em Sala" a partir das ações marcadas --- */
 const PRA_ALIAS = {'OEM':'Matemática','OEP':'Língua Portuguesa','Redação e Leitura':'Língua Portuguesa','Redação':'Língua Portuguesa','Língua Inglesa (Aprofundamento)':'Língua Inglesa'};
