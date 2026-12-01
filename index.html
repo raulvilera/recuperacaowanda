@@ -1253,9 +1253,10 @@ async function carregarRelatorio(){
   desenharRelatorio();
 }
 function filtradas(){
-  const q=$('fBusca').value.toLowerCase().trim(), st=$('fStatus').value, bi=$('fBim').value;
+  const sa=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  const q=sa($('fBusca').value).trim(), st=$('fStatus').value, bi=$('fBim').value;
   return fichasRel.filter(f=>(!st||f.status===st)&&(!bi||String(f.bimestre)===bi)&&
-    (!q||[f.professor_nome,f.professor_email,f.turma,f.componente].join(' ').toLowerCase().includes(q)));
+    (!q||sa([f.professor_nome,f.professor_email,f.turma,f.componente].join(' ')).includes(q)));
 }
 function desenharRelatorio(){
   const lista = filtradas();
@@ -1270,7 +1271,7 @@ function desenharRelatorio(){
       <td>${situacaoHTML(f)}</td><td>${dataHoraBR(f.enviada_em)}</td>
       <td style="white-space:nowrap"><button class="btn peq" data-ver="${f.id}">Ver / PDF</button>
       ${papel==='desenvolvedor'?` <button class="btn sec peq" data-editar="${f.id}">Editar</button>`:''}</td></tr>`).join('')
-    : `<tr><td>Nenhuma ficha encontrada.</td></tr>`;
+    : `<tr><td>Nenhuma ficha encontrada${$('fBusca').value.trim()?` para “${esc($('fBusca').value.trim())}”. Se for um(a) professor(a), ele(a) ainda não enviou nenhuma ficha (rascunhos não aparecem aqui)`:''}${($('fStatus').value||$('fBim').value)?'. Confira também os filtros de situação e bimestre':''}.</td></tr>`;
   $('tabRelatorio').querySelectorAll('[data-ver]').forEach(b=>b.onclick=()=>abrirModal(fichasRel.find(f=>f.id===b.dataset.ver)));
   $('tabRelatorio').querySelectorAll('[data-editar]').forEach(b=>b.onclick=()=>abrirEditor(fichasRel.find(f=>f.id===b.dataset.editar)));
 }
