@@ -314,17 +314,6 @@
       </div>
       <div class="scroll-x"><table class="lista" id="tabRelatorio"></table></div>
 
-      <h2 style="margin-top:26px">Recuperação por turma</h2>
-      <p style="margin:-6px 0 10px;font-size:13.5px;color:#555">Disciplinas em que cada estudante ficou em recuperação (soma do 1º ao 3º bimestre abaixo de 15 pontos), com a frequência.</p>
-      <div class="filtros">
-        <select id="rtTurma"><option value="">Escolha a turma…</option></select>
-        <select id="rtComp"><option value="">Todas as disciplinas</option></select>
-      </div>
-      <div class="linha-acoes" style="margin-bottom:10px">
-        <button class="btn peq" id="rtPdf" disabled>Baixar PDF</button>
-        <button class="btn sec peq" id="rtImprimir" disabled>Imprimir</button>
-      </div>
-      <div id="rtSaida"></div>
     </section>
 
     <!-- Cadastro do professor (primeiro acesso) -->
@@ -348,6 +337,21 @@
       <div id="meuCad" style="font-size:13.5px;margin:-4px 0 12px;color:#334"></div>
       <div class="linha-acoes" style="margin-bottom:10px"><button class="btn" id="bNova">+ Nova ficha</button></div>
       <div class="scroll-x"><table class="lista" id="tabMinhas"></table></div>
+    </section>
+
+    <!-- Recuperação por turma: Coordenação (todas as turmas) e professores (as turmas em que dão aula) -->
+    <section class="card hidden" id="painelRecTurma">
+      <h2>Recuperação por turma</h2>
+      <p id="rtInfo" style="margin:-6px 0 10px;font-size:13.5px;color:#555">Disciplinas em que cada estudante ficou em recuperação (soma do 1º ao 3º bimestre abaixo de 15 pontos), com a frequência.</p>
+      <div class="filtros">
+        <select id="rtTurma"><option value="">Escolha a turma…</option></select>
+        <select id="rtComp"><option value="">Todas as disciplinas</option></select>
+      </div>
+      <div class="linha-acoes" style="margin-bottom:10px">
+        <button class="btn peq" id="rtPdf" disabled>Baixar PDF</button>
+        <button class="btn sec peq" id="rtImprimir" disabled>Imprimir</button>
+      </div>
+      <div id="rtSaida"></div>
     </section>
 
     <!-- Editor -->
@@ -678,7 +682,7 @@ function aplicarVisao(){
       ? 'É só visualização: nada que você fizer aqui é salvo.' : 'As ações (confirmar recebimento, dar visto) são feitas de verdade, com a sua conta.'}</span>
       <button class="btn sec peq" id="bSairSim">Voltar a Desenvolvedor</button>`;
   if(sim) $('bSairSim').onclick = ()=>{ $('verComo').value='desenvolvedor'; aplicarVisao(); };
-  ['painelEditor','painelCadastro','painelMinhas','painelRelatorio'].forEach(id=>$(id).classList.add('hidden'));
+  ['painelEditor','painelCadastro','painelMinhas','painelRelatorio','painelRecTurma'].forEach(id=>$(id).classList.add('hidden'));
   $('modal').classList.add('hidden'); aviso('');
   mostrarListas();
 }
@@ -1132,7 +1136,7 @@ function redesenharFolha(){
 }
 
 function abrirCadastro(obrigatorio){
-  ['painelMinhas','painelRelatorio','painelEditor'].forEach(id=>$(id).classList.add('hidden'));
+  ['painelMinhas','painelRelatorio','painelRecTurma','painelEditor'].forEach(id=>$(id).classList.add('hidden'));
   $('painelCadastro').classList.remove('hidden');
   $('bCancelarCad').classList.toggle('hidden', !!obrigatorio);
   const docs = (EST?.docentes||[]).slice().sort((a,b)=>sortBR(a.n,b.n));
@@ -1214,7 +1218,8 @@ function mostrarListas(){
   $('painelEditor').classList.add('hidden');
   $('painelCadastro').classList.add('hidden');
   if(papel!=='coordenacao') { $('painelMinhas').classList.remove('hidden'); desenharMeuCad(); carregarMinhas(); }
-  if(papel!=='professor') { $('painelRelatorio').classList.remove('hidden'); carregarRelatorio(); if($('rtTurma').options.length<3) prepararRelTurma(); }
+  if(papel!=='professor') { $('painelRelatorio').classList.remove('hidden'); carregarRelatorio(); }
+  $('painelRecTurma').classList.remove('hidden'); prepararRelTurma();
 }
 
 // Aviso ao professor: fichas que a Coordenação recebeu ou vistou desde o último acesso
@@ -1279,12 +1284,19 @@ function desenharRelatorio(){
 $('bAtualizar').onclick = carregarRelatorio;
 $('bPdfTodas').onclick = ()=>{ const l=filtradas(); if(!l.length) return aviso('Nenhuma ficha para exportar.','erro'); gerarPDF(l, `Fichas_Mapeamento_${new Date().toISOString().slice(0,10)}.pdf`); };
 
-/* ===================== RECUPERAÇÃO POR TURMA (Coordenação) ===================== */
+/* ===================== RECUPERAÇÃO POR TURMA (Coordenação e professores) ===================== */
 let relDados = null;
+let relChave = '';
 function prepararRelTurma(){
-  const ts = EST ? Object.keys(EST.turmas).sort(porTurma) : [];
-  $('rtTurma').innerHTML = `<option value="">Escolha a turma…</option><option value="*">Todas as turmas</option>` +
-    ts.map(t=>`<option value="${esc(t)}">${esc(rotTurma(t))}</option>`).join('');
+  const prof = papel==='professor';
+  const ts = prof ? minhasTurmas() : (EST ? Object.keys(EST.turmas).sort(porTurma) : []);
+  const chave = papel + '|' + ts.join(',');
+  if(chave === relChave) return;
+  relChave = chave; relDados = null; $('rtSaida').innerHTML = ''; $('rtPdf').disabled = $('rtImprimir').disabled = true;
+  $('rtComp').innerHTML = '<option value="">Todas as disciplinas</option>';
+  $('rtInfo').innerHTML = (prof ? 'Estudantes das <b>suas turmas</b> em recuperação em cada disciplina' : 'Disciplinas em que cada estudante ficou em recuperação') + ' (soma do 1º ao 3º bimestre abaixo de 15 pontos), com a frequência.';
+  $('rtTurma').innerHTML = (prof && !ts.length) ? '<option value="">Nenhuma turma no seu cadastro</option>'
+    : `<option value="">Escolha a turma…</option>${prof?'':'<option value="*">Todas as turmas</option>'}` + ts.map(t=>`<option value="${esc(t)}">${esc(rotTurma(t))}</option>`).join('');
 }
 function alunosDaTurma(tr, comp){
   const porAluno = {};
@@ -1403,7 +1415,7 @@ function abrirEditor(f){
   }
   recAtual = null; $('recBox').innerHTML = ''; $('guiaBox').innerHTML = ''; guiaUltimo = {acao:'', aval:'', hab:{}};
   const bloqueada = fichaAtual.status==='vistada' && papel!=='desenvolvedor';
-  $('painelMinhas').classList.add('hidden'); $('painelRelatorio').classList.add('hidden'); $('painelEditor').classList.remove('hidden');
+  $('painelMinhas').classList.add('hidden'); $('painelRelatorio').classList.add('hidden'); $('painelRecTurma').classList.add('hidden'); $('painelEditor').classList.remove('hidden');
   $('folhaEdit').innerHTML = folhaHTML(fichaAtual, !bloqueada);
   ligarCamposAuto();
   if(!bloqueada && fichaAtual.turma && fichaAtual.componente) carregarRecuperacao(!f);

@@ -39,6 +39,17 @@ function recDaTurma(t) {
   return { turma: t, turno: (ESTRUTURA.turmas[t] || {}).turno || '', componentes: (ESTRUTURA.turmas[t] || {}).componentes || [], rec };
 }
 
+// Turmas do(a) professor(a): nomes do horário marcados no cadastro (mapeamento_perfil) -> turmas
+async function turmasDoProfessor(token, userId) {
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/mapeamento_perfil?select=nomes_horario&user_id=eq.${encodeURIComponent(userId)}`, {
+    headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${token}` },
+  });
+  if (!r.ok) return new Set();
+  const linhas = await r.json();
+  const nomes = new Set(((linhas[0] || {}).nomes_horario || []).filter(n => !String(n).startsWith('=')));
+  return new Set(ESTRUTURA.horario.filter(h => nomes.has(h.p)).map(h => h.t));
+}
+
 async function usuarioDoToken(token) {
   if (!token) return null;
   const r = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
@@ -68,10 +79,14 @@ module.exports = async (req, res) => {
     }
     if (tipo === 'turma') {
       const papel = await papelDoToken(token);
-      if (papel !== 'coordenacao' && papel !== 'desenvolvedor') {
-        return res.status(403).json({ erro: 'Relatório disponível apenas para a Coordenação.' });
-      }
       if (!turma) return res.status(400).json({ erro: 'Informe a turma.' });
+      if (papel !== 'coordenacao' && papel !== 'desenvolvedor') {
+        // Professor(a): só as turmas em que dá aula, conforme o cadastro dele(a)
+        const minhas = await turmasDoProfessor(token, user.id);
+        if (turma === '*' || !minhas.has(turma)) {
+          return res.status(403).json({ erro: 'Você só pode ver a recuperação das turmas em que dá aula. Confira o seu cadastro.' });
+        }
+      }
       const turmas = turma === '*' ? Object.keys(ESTRUTURA.turmas) : [turma];
       return res.status(200).json({ turmas: turmas.filter(t => ESTRUTURA.turmas[t]).map(recDaTurma) });
     }
