@@ -1,0 +1,80 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name=claude:viewport-fit-sides content=cover><style>:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-right:env(safe-area-inset-right,0px);padding-bottom:env(safe-area-inset-bottom,0px);padding-left:env(safe-area-inset-left,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}</style><style>.md-table{overflow-x:auto}@media print{.md-table{overflow-x:visible}}</style><style>:root{color-scheme:light dark;--md-bg:#fff;--md-text:rgba(0,0,0,.8);--md-muted:rgba(0,0,0,.6);--md-fill:rgba(0,0,0,.04);--md-fill-strong:rgba(0,0,0,.06);--md-rule:rgba(0,0,0,.1);--md-rule-strong:rgba(0,0,0,.16);--md-link:hsl(210 100% 45%)}@media (prefers-color-scheme:dark){:root:where(:not([data-theme="light"])){--md-bg:#0d0d0d;--md-text:rgba(255,255,255,.85);--md-muted:rgba(255,255,255,.6);--md-fill:rgba(255,255,255,.06);--md-fill-strong:rgba(255,255,255,.09);--md-rule:rgba(255,255,255,.14);--md-rule-strong:rgba(255,255,255,.22);--md-link:hsl(210 100% 72%)}}:root[data-theme="dark"]{color-scheme:dark;--md-bg:#0d0d0d;--md-text:rgba(255,255,255,.85);--md-muted:rgba(255,255,255,.6);--md-fill:rgba(255,255,255,.06);--md-fill-strong:rgba(255,255,255,.09);--md-rule:rgba(255,255,255,.14);--md-rule-strong:rgba(255,255,255,.22);--md-link:hsl(210 100% 72%)}:root[data-theme="light"]{color-scheme:light}@media print{:root,:root[data-theme="dark"]{color-scheme:light;--md-bg:#fff;--md-text:rgba(0,0,0,.8);--md-muted:rgba(0,0,0,.6);--md-fill:rgba(0,0,0,.04);--md-fill-strong:rgba(0,0,0,.06);--md-rule:rgba(0,0,0,.1);--md-rule-strong:rgba(0,0,0,.16);--md-link:hsl(210 100% 45%)}}body{background:var(--md-bg);color:var(--md-text);max-width:720px;margin:0 auto;padding:32px;display:flex;flex-direction:column;gap:10px;font:14px/1.55 -apple-system,BlinkMacSystemFont,'SF Pro','Segoe UI',sans-serif;overflow-wrap:break-word}body>:first-child{margin-top:0}h1,h2,h3,h4,h5,h6{margin:6px 0 0;line-height:1.25;font-weight:600;text-wrap:balance}h1{font-size:1.35em}h2{font-size:1.15em;color:var(--md-muted)}h3,h4,h5,h6{font-size:1em}p,ul,ol,blockquote,table,pre,hr{margin:0}strong{font-weight:600}a{color:var(--md-link);text-decoration:none}a:hover{text-decoration:underline}ul,ol{display:flex;flex-direction:column;gap:6px;padding-inline-start:22px}ul{list-style:disc}ol{list-style:decimal}li[dir]{text-align:start}:is(li,td,th)>*+:is(p,ul,ol,blockquote){margin-top:6px}blockquote{display:flex;flex-direction:column;gap:10px;border-inline-start:2px solid var(--md-rule);padding-inline-start:10px;color:var(--md-muted)}:not(pre)>code{background:var(--md-fill);padding:1px 3px;border-radius:4px;font:.92em 'SF Mono',ui-monospace,Menlo,Consolas,monospace}a>code{background:none;color:inherit}pre{background:var(--md-fill);padding:10px 12px;border-radius:6px;overflow-x:auto;font:12px/1.5 'SF Mono',ui-monospace,Menlo,Consolas,monospace;margin-block:4px}pre code{background:none;padding:0;font:inherit}[dir=rtl] pre{direction:ltr;text-align:left}[dir=rtl] code{direction:ltr;unicode-bidi:isolate}table{width:100%;border-collapse:separate;border-spacing:2px;font:inherit}th,td{padding:6px 8px;border-radius:3px;text-align:start;vertical-align:top}th{background:var(--md-fill-strong);font-weight:600}td{background:var(--md-fill)}:is(th,td) :not(pre)>code{background:transparent}hr{border:0;border-top:1px solid var(--md-rule-strong);margin-block:10px}img{max-width:100%;height:auto;border-radius:4px}</style>
+</head><body>
+<pre><code>diff --git a/index.html b/index.html
+index e2ed35f..5d2b637 100644
+--- a/index.html
++++ b/index.html
+@@ -165,6 +165,11 @@
+   table.mat td.tot{font-weight:700;text-align:center}
+   table.mat td.fr{text-align:center;font-weight:700;color:var(--ok)}
+   table.mat td.fr.baixa{color:var(--erro)}
++  table.mat td.fb{text-align:center;font-weight:600;line-height:1.1}
++  table.mat td.fb small{display:block;font-size:11px;font-weight:400;color:#667}
++  table.mat td.fb.baixa{color:var(--erro);font-weight:700}
++  table.freqtab thead th.n{min-width:62px;line-height:1.15}
++  table.freqtab td.fb.tot{border-left:2px solid #7f98b2}
+   table.mat tbody tr:nth-child(even) td{background:#e9f0f8}
+   table.mat tbody tr:hover td{background:#fff4d6}
+   table.mat tbody tr:nth-child(5n) td{border-bottom:2px solid #7f98b2}
+@@ -1070,7 +1075,38 @@ function freqDe(a){
+   const p = bs.reduce((s,b)=&gt;s+b[0],0), f = bs.reduce((s,b)=&gt;s+b[1],0), j = bs.reduce((s,b)=&gt;s+b[2],0);
+   const dias = p+f+j; if(!dias) return null;
+   return { pct: Math.round(1000*p/dias)/10, faltas: f+j, just: j, dias,
+-    bim: (a.freq||[]).map(b=&gt; b &amp;&amp; (b[0]+b[1]+b[2]) ? Math.round(100*b[0]/(b[0]+b[1]+b[2])) : null) };
++    bim: (a.freq||[]).map(b=&gt; b &amp;&amp; (b[0]+b[1]+b[2]) ? Math.round(100*b[0]/(b[0]+b[1]+b[2])) : null),
++    det: (a.freq||[]).map(b=&gt;{ if(!b) return null; const d=b[0]+b[1]+b[2]; if(!d) return null;
++      return { faltas: b[1]+b[2], dias: d, pctF: Math.round(1000*(b[1]+b[2])/d)/10 }; }),
++    pctF: Math.round(1000*(f+j)/dias)/10,
++    limite: Math.floor(dias*(100-FREQ_MIN)/100) };
++}
++/* Faltas por bimestre, total e % de frequência (mínimo FREQ_MIN%). A chamada é diária: vale para todas as disciplinas. */
++function freqTabelaHTML(alunos, paraPDF, comp){
++  if(!alunos.length) return &#39;&#39;;
++  const fs = alunos.map(freqDe);
++  const nb = Math.max(3, ...alunos.map(a=&gt;(a.freq||[]).length));
++  const abaixo = fs.filter(x=&gt;x &amp;&amp; x.pct&lt;FREQ_MIN).length;
++  const cabB = Array.from({length:nb},(_,k)=&gt;`&lt;th class=&#34;n&#34;&gt;Faltas ${k+1}º bim.&lt;/th&gt;`).join(&#39;&#39;);
++  const linhas = alunos.map((a,i)=&gt;{ const f = fs[i];
++    if(!f) return `&lt;tr&gt;&lt;td class=&#34;fx n&#34;&gt;${i+1}&lt;/td&gt;&lt;td class=&#34;fx nome&#34;&gt;${esc(a.nome)}&lt;/td&gt;&lt;td colspan=&#34;${nb+5}&#34; style=&#34;text-align:center;color:#667&#34;&gt;sem registro de frequência&lt;/td&gt;&lt;/tr&gt;`;
++    const celB = Array.from({length:nb},(_,k)=&gt;{ const d=f.det[k];
++      return d ? `&lt;td class=&#34;fb&#34;&gt;${d.faltas}&lt;small&gt;${fmtPct(Math.round(d.pctF))}&lt;/small&gt;&lt;/td&gt;` : &#39;&lt;td class=&#34;fb&#34;&gt;—&lt;/td&gt;&#39;; }).join(&#39;&#39;);
++    const rest = f.limite - f.faltas, baixa = f.pct&lt;FREQ_MIN;
++    return `&lt;tr&gt;&lt;td class=&#34;fx n&#34;&gt;${i+1}&lt;/td&gt;&lt;td class=&#34;fx nome&#34;&gt;${esc(a.nome)}&lt;/td&gt;${celB}
++      &lt;td class=&#34;fb tot&#34;&gt;&lt;b&gt;${f.faltas}&lt;/b&gt;&lt;/td&gt;&lt;td class=&#34;fb&#34;&gt;${f.dias}&lt;/td&gt;
++      &lt;td class=&#34;fb&#34;&gt;${fmtPct(f.pctF)}&lt;/td&gt;
++      &lt;td class=&#34;fr ${baixa?&#39;baixa&#39;:&#39;&#39;}&#34;&gt;${fmtPct(f.pct)}&lt;/td&gt;
++      &lt;td class=&#34;fb ${rest&lt;0?&#39;baixa&#39;:&#39;&#39;}&#34;&gt;${rest&gt;=0?rest:&#39;excedeu &#39;+(-rest)}&lt;/td&gt;
++      &lt;td class=&#34;fr ${baixa?&#39;baixa&#39;:&#39;&#39;}&#34;&gt;${baixa?&#39;Abaixo de &#39;+FREQ_MIN+&#39;%&#39;:&#39;Regular&#39;}&lt;/td&gt;&lt;/tr&gt;`; }).join(&#39;&#39;);
++  return `&lt;div class=&#34;freq-bloco&#34;&gt;
++    &lt;div class=&#34;sub&#34; style=&#34;margin-top:12px&#34;&gt;&lt;b&gt;Faltas por bimestre e frequência${comp?` — ${esc(comp)}`:&#39;&#39;}&lt;/b&gt; · mínimo exigido: ${FREQ_MIN}% de frequência${abaixo?` · &lt;b style=&#34;color:var(--erro)&#34;&gt;${abaixo}&lt;/b&gt; abaixo do mínimo`:&#39;&#39;}&lt;/div&gt;
++    &lt;div class=&#34;${paraPDF?&#39;&#39;:&#39;rel-scroll&#39;}&#34;&gt;&lt;table class=&#34;mat freqtab${paraPDF?&#39; estatica&#39;:&#39;&#39;}&#34;&gt;
++      &lt;thead&gt;&lt;tr&gt;&lt;th class=&#34;fx n canto&#34;&gt;Nº&lt;/th&gt;&lt;th class=&#34;fx nome canto&#34;&gt;Estudante&lt;/th&gt;${cabB}
++        &lt;th class=&#34;n&#34;&gt;Total de faltas&lt;/th&gt;&lt;th class=&#34;n&#34;&gt;Dias letivos&lt;/th&gt;&lt;th class=&#34;n&#34;&gt;% de faltas&lt;/th&gt;&lt;th class=&#34;n&#34;&gt;% de frequência&lt;/th&gt;&lt;th class=&#34;n&#34;&gt;Faltas até o limite de ${100-FREQ_MIN}%&lt;/th&gt;&lt;th class=&#34;n&#34;&gt;Situação&lt;/th&gt;&lt;/tr&gt;&lt;/thead&gt;
++      &lt;tbody&gt;${linhas}&lt;/tbody&gt;&lt;/table&gt;&lt;/div&gt;
++    &lt;div style=&#34;font-size:12px;color:#556;margin-top:4px&#34;&gt;Frequência da chamada diária (igual para todas as disciplinas). Faltas justificadas e atestados contam como falta. O percentual em cada bimestre é a parte dos dias daquele bimestre. Dias letivos = dias com chamada registrada até o momento.&lt;/div&gt;
++  &lt;/div&gt;`;
+ }
+ const fmtPct = v =&gt; v==null ? &#39;—&#39; : String(v).replace(&#39;.&#39;,&#39;,&#39;)+&#39;%&#39;;
+ const mediaDe = a =&gt; { const ns = a.notas.filter(v=&gt;v!=null); return ns.length ? (a.soma/ns.length).toFixed(1).replace(&#39;.&#39;,&#39;,&#39;) : &#39;—&#39;; };
+@@ -1109,6 +1145,7 @@ function desenharRecBox(r){
+     &lt;details open&gt;&lt;summary&gt;Notas por bimestre&lt;/summary&gt;&lt;table&gt;&lt;tr&gt;&lt;th&gt;Estudante&lt;/th&gt;&lt;th&gt;1º&lt;/th&gt;&lt;th&gt;2º&lt;/th&gt;&lt;th&gt;3º&lt;/th&gt;&lt;th&gt;Soma&lt;/th&gt;&lt;th&gt;Média&lt;/th&gt;&lt;th&gt;Freq.&lt;/th&gt;&lt;/tr&gt;
+       ${r.alunos.map(a=&gt;`&lt;tr&gt;&lt;td&gt;${esc(a.nome)}${a.parcial?&#39; &lt;span class=&#34;parc&#34;&gt;*&lt;/span&gt;&#39;:&#39;&#39;}&lt;/td&gt;${a.notas.map(v=&gt;`&lt;td&gt;${fmtN(v)}&lt;/td&gt;`).join(&#39;&#39;)}&lt;td&gt;&lt;b&gt;${fmtN(a.soma)}&lt;/b&gt;&lt;/td&gt;&lt;td class=&#34;media&#34;&gt;${mediaDe(a)}&lt;/td&gt;${celFreq(a)}&lt;/tr&gt;`).join(&#39;&#39;)}
+     &lt;/table&gt;&lt;/details&gt;
++    &lt;details open&gt;&lt;summary&gt;Faltas por bimestre e frequência (mínimo ${FREQ_MIN}%)&lt;/summary&gt;${freqTabelaHTML(r.alunos, false, r.componente)}&lt;/details&gt;
+     &lt;div class=&#34;acoes&#34;&gt;&lt;button class=&#34;btn sec peq&#34; id=&#34;bRecarregarRec&#34;&gt;Recolocar a lista na ficha&lt;/button&gt;&lt;/div&gt;
+   &lt;/div&gt;`;
+   $(&#39;bRecarregarRec&#39;).onclick = ()=&gt; aplicarRecuperacao(true);
+@@ -1329,7 +1366,8 @@ function relTurmaHTML(tr, comp, paraPDF){
+       &lt;thead&gt;&lt;tr&gt;&lt;th class=&#34;fx n canto&#34;&gt;Nº&lt;/th&gt;&lt;th class=&#34;fx nome canto&#34;&gt;Estudante&lt;/th&gt;
+         ${cols.map(c=&gt;`&lt;th class=&#34;disc${c===comp?&#39; sel&#39;:&#39;&#39;}&#34;&gt;&lt;span&gt;${esc(c)}&lt;/span&gt;&lt;small&gt;${cont[c]}&lt;/small&gt;&lt;/th&gt;`).join(&#39;&#39;)}
+         &lt;th class=&#34;n&#34;&gt;Qtde&lt;/th&gt;&lt;th class=&#34;n&#34;&gt;Freq.&lt;/th&gt;&lt;/tr&gt;&lt;/thead&gt;
+-      &lt;tbody&gt;${linhas}&lt;/tbody&gt;&lt;/table&gt;&lt;/div&gt;`
++      &lt;tbody&gt;${linhas}&lt;/tbody&gt;&lt;/table&gt;&lt;/div&gt;
++      ${freqTabelaHTML(al, paraPDF, comp)}`
+       : &#39;&lt;p style=&#34;font-size:13px;color:var(--ok)&#34;&gt;Nenhum estudante em recuperação.&lt;/p&gt;&#39;}
+   &lt;/div&gt;`;
+ }
+
+</code></pre>
+
+</body></html>
